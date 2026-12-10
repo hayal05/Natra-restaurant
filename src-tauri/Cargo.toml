@@ -91,6 +91,10 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 # once your build environment is on a current stable Rust.
 zeroize = "=1.7.0"
 
+[dev-dependencies]
+# Tests create random v4 ids (join.rs, setup_code.rs); the app itself only uses v7.
+uuid = { version = "1", features = ["v4"] }
+
 [profile.release]
 # P5-15: UNWIND, not abort (docs/PANIC_POLICY.md). A bug in a background job must not close the POS during a sale;
 # the loops are restarted by src/supervise.rs and every write is a rolled-back-on-drop SQLite transaction.
