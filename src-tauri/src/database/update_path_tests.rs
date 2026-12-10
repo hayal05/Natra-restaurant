@@ -27,7 +27,9 @@ fn pre_migration_copies(dir: &std::path::Path) -> usize {
 fn old_build_file(dir: &std::path::Path, n: usize) -> PathBuf {
     let path = dir.join("natra.db");
     let conn = Connection::open(&path).unwrap();
-    conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+    // Real builds ran in WAL mode (see Db::init), so the fixture does too. Without this, the first open by
+    // Db::init would switch the file from rollback to WAL and rewrite its header, even when it then refuses.
+    conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;").unwrap();
     migrations::run_list(&conn, &MIGRATIONS[..n]).unwrap();
     conn.execute("INSERT INTO categories (name) VALUES ('Drinks')", []).unwrap();
     path
