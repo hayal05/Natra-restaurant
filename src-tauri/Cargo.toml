@@ -27,25 +27,64 @@ anyhow = "1"
 # Password hashing for admin/user login
 bcrypt = "0.15"
 
+# Time-sortable UUIDv7 ids for every synced row (see src/ids.rs)
+uuid = { version = "1", features = ["v7"] }
+
 # Dates
 chrono = { version = "0.4", features = ["serde"] }
 
-# Async runtime — used by the sync module to talk to Turso without
-# blocking the Tauri command threads that hold the SQLite mutex.
-tokio = { version = "1", features = ["rt-multi-thread", "time", "macros", "sync"] }
+# Async runtime — used by the sync module to talk to the cloud database
+# without blocking the Tauri command threads that hold the SQLite mutex.
+# "net" is for the TCP socket the PostgreSQL client opens (P3-04).
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros", "sync", "net"] }
 
 # Writes the daily local backup as a real .xlsx file (see src/backup).
-# Pure-Rust, no C compiler needed — same reasoning as the "remote"
-# libsql feature below.
+# Pure-Rust, no C compiler needed.
 rust_xlsxwriter = "0.96"
 zip = { version = "=2.1.6", default-features = false, features = ["deflate"] }
 calamine = "0.26"
 printpdf = "0.7"
 
-# Turso/libSQL client for optional cloud sync (see src/sync/turso).
-# "remote" is pure-Rust HTTP (Hrana) — no bundled SQLite/C compiler
-# needed just to talk to a remote database over the wire.
-libsql = { version = "0.9", default-features = false, features = ["remote"] }
+# Cloud sync client (Raff PostgreSQL, see docs/OFFLINE_SYNC_PLAN.md). Replaces the
+# Turso/libSQL client. Pure Rust, no C compiler needed:
+#  - tokio-postgres: async PostgreSQL client; "with-serde_json-1" lets us send and
+#    receive the jsonb batches of push_changes / pull_changes.
+#  - rustls + tokio-postgres-rustls: TLS (the Raff CA is imported in P3-04). rustls
+#    uses the "ring" crypto provider: its default (aws-lc-rs) needs cmake/NASM on Windows.
+#  - keyring: the sync password lives in the OS credential store (Windows Credential
+#    Manager), never in SQLite or in the backups. Without a store feature keyring
+#    only builds an in-memory mock, so the three native stores are listed.
+tokio-postgres = { version = "0.7", features = ["with-serde_json-1"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-postgres-rustls = "0.12"
+# Decodes the PEM body of the imported CA certificate (already in the dependency tree).
+base64 = "0.22"
+keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native"] }
+
+# Setup code (P3-30): the sync connection exported as ONE text, encrypted with a passphrase.
+#  - argon2: slow key derivation from the passphrase (Argon2id), pure Rust.
+#  - chacha20poly1305: authenticated encryption (a wrong passphrase or any change is detected).
+#  - getrandom: the random salt and nonce of every code.
+argon2 = "0.5"
+chacha20poly1305 = "0.10"
+getrandom = "0.2"
+
+# Activation keys (P4-03, docs/LICENSE_FORMAT.md): Ed25519 signature check of the license key.
+# Only verification is needed in the app (the private key never ships), so no "rand_core"/"rand"
+# feature; "std" is enough for `VerifyingKey::verify_strict`. Pure Rust, no C compiler needed.
+# (Its curve25519-dalek needs zeroize >=1.5,<2, which the =1.7.0 pin below satisfies.)
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+
+# Machine code (P4-06): `machine-uid` reads the OS machine id (Windows MachineGuid, Linux /etc/machine-id,
+# macOS IOPlatformUUID); `sha2` hashes it with an app salt so the raw id never leaves the computer.
+machine-uid = "0.5"
+sha2 = "0.10"
+
+# Online license request / approval check (P4-21, docs/OFFLINE_SYNC_PLAN.md section 15b): HTTPS to the
+# owner's website only. rustls (no OpenSSL/native-tls, no C compiler); default-features off so nothing else
+# (cookies, system proxy parsing, json helper) is pulled in. The root certificates are the bundled
+# webpki ones. If your build reports two rustls crypto providers, make sure `ring` is the only one enabled.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 
 # Pin: bcrypt -> zeroize 1.9+ requires Rust edition2024 (2024 toolchains
 # only). Pin to 1.7.0 for broader toolchain compatibility; bump this
@@ -53,7 +92,9 @@ libsql = { version = "0.9", default-features = false, features = ["remote"] }
 zeroize = "=1.7.0"
 
 [profile.release]
-panic = "abort"
+# P5-15: UNWIND, not abort (docs/PANIC_POLICY.md). A bug in a background job must not close the POS during a sale;
+# the loops are restarted by src/supervise.rs and every write is a rolled-back-on-drop SQLite transaction.
+panic = "unwind"
 codegen-units = 1
 lto = true
 opt-level = "s"
