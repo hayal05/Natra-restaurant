@@ -30,7 +30,15 @@ export function renderNavItems(navEl) {
     link.className = "nav-item";
     link.dataset.path = item.path;
     link.setAttribute("aria-label", item.label);
-    link.innerHTML = `<span class="nav-item-icon" aria-hidden="true">${ICONS[item.icon]}</span><span class="nav-item-label">${item.label}</span>`;
+    // The icon is one of the fixed SVG strings above (our own source, never data); the label is text (P5-01).
+    const icon = document.createElement("span");
+    icon.className = "nav-item-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.innerHTML = ICONS[item.icon] ?? "";
+    const label = document.createElement("span");
+    label.className = "nav-item-label";
+    label.textContent = item.label;
+    link.append(icon, label);
     // Update immediately on click, then let the router confirm the final state.
     link.addEventListener("click", () => setActiveNavItem(navEl, item.path));
     navEl.appendChild(link);

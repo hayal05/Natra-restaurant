@@ -12,9 +12,10 @@ import { setHeaderActions } from "../components/header.js";
 import { createStatCard } from "../components/stat-card.js";
 import { renderTable } from "../components/table.js";
 import { openModal, closeModal } from "../components/modal.js";
-import { formatMoney } from "../utils/currency.js";
+import { formatMoney, parseMoney } from "../utils/currency.js";
 import { formatDate } from "../utils/dates.js";
 import { firstError, isNonEmpty, isPositiveNumber } from "../utils/validation.js";
+import { escapeHtml } from "../utils/html.js";
 
 export const title = "Raw materials";
 
@@ -203,7 +204,7 @@ function openPurchaseModal(els, material) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const quantity = Number(form.querySelector("#purchase-qty").value);
-    const unitCost = Number(form.querySelector("#purchase-cost").value);
+    const unitCost = parseMoney(form.querySelector("#purchase-cost").value); // minor units per unit, null if invalid
     const supplier = form.querySelector("#purchase-supplier").value.trim();
     const note = form.querySelector("#purchase-note").value.trim();
 
@@ -232,8 +233,3 @@ function openPurchaseModal(els, material) {
   });
 }
 
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text ?? "";
-  return div.innerHTML;
-}

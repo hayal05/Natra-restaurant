@@ -6,8 +6,8 @@ import { initials } from "../utils/formatting.js";
  *   waiter: { id: number, full_name: string, phone: string|null, is_active: boolean },
  *   receivable?: number,
  *   currency?: string,
- *   onSettle?: (waiterId: number) => void,
- *   onToggleActive?: (waiterId: number, isActive: boolean) => void,
+ *   onSettle?: (waiterId: string) => void,
+ *   onToggleActive?: (waiterId: string, isActive: boolean) => void,
  * }} opts
  */
 export function createWaiterCard({ waiter, receivable, currency = "USD", onSettle, onToggleActive }) {

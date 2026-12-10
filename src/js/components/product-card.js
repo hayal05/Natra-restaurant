@@ -6,9 +6,9 @@ import { humanizeEnum } from "../utils/formatting.js";
  *   item: { id: number, name: string, type: 'ready_made'|'cookable', purchase_cost: number|null, selling_price: number, is_active: boolean },
  *   currency?: string,
  *   mode?: 'catalog'|'pos',
- *   onSelect?: (itemId: number) => void,   // pos mode: add to cart
- *   onEdit?: (itemId: number) => void,     // catalog mode
- *   onToggleActive?: (itemId: number, isActive: boolean) => void,
+ *   onSelect?: (itemId: string) => void,   // pos mode: add to cart
+ *   onEdit?: (itemId: string) => void,     // catalog mode
+ *   onToggleActive?: (itemId: string, isActive: boolean) => void,
  * }} opts
  */
 export function createProductCard({ item, currency = "USD", mode = "catalog", onSelect, onEdit, onToggleActive }) {

@@ -1,0 +1,23 @@
+/* Waiter receipt print styles. Loaded by the receipt iframe via <link> (strict CSP: no inline <style>). */
+@page { size: 80mm auto; margin: 4mm; }
+* { box-sizing:border-box; }
+body { margin:0; color:#111; background:white; font:12px Arial,sans-serif; }
+.paper { max-width:76mm; margin:0 auto; padding:6px 3px; }
+.app { text-align:right; font-size:9px; color:#555; }
+.restaurant { text-align:center; font-size:18px; font-weight:800; margin:10px 0 4px; overflow-wrap:anywhere; }
+.title { text-align:center; font-size:12px; font-weight:bold; margin-bottom:10px; }
+.rule { border-top:1px solid #111; margin:8px 0; }
+.meta { display:flex; justify-content:space-between; gap:10px; margin:4px 0; }
+.meta span:last-child { text-align:right; overflow-wrap:anywhere; }
+table { width:100%; border-collapse:collapse; table-layout:fixed; }
+th,td { padding:6px 2px; border-bottom:1px dashed #bbb; overflow-wrap:anywhere; }
+th { font-size:10px; text-align:left; background:#eee; }
+th:first-child { width:38%; }
+.num { text-align:right; }
+.total { display:flex; justify-content:space-between; gap:8px; padding:6px 0; }
+.due { background:#eee; font-weight:bold; font-size:14px; padding:8px 4px; }
+.small { font-size:10px; line-height:1.5; }
+.signatures { display:flex; justify-content:space-between; gap:16px; margin-top:38px; text-align:center; font-size:10px; }
+.signatures div { flex:1; border-top:1px solid; padding-top:6px; }
+footer { text-align:center; margin-top:20px; font-style:italic; }
+@media screen { body { padding:16px; } .paper { border:1px solid #ddd; } }

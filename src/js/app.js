@@ -4,6 +4,8 @@ import { store, setUser, setSettings, pushToast } from "./state.js";
 import { renderNavItems, setActiveNavItem } from "./components/sidebar.js";
 import { setHeaderTitle, clearHeaderActions } from "./components/header.js";
 import { mountToastStack } from "./components/notification.js";
+import { mountSyncIndicator } from "./components/sync-indicator.js";
+import { licenseLockCode, lockMessage } from "./utils/license.js";
 
 const appRoot = document.getElementById("app");
 
@@ -14,10 +16,10 @@ function buildLayouts() {
   const publicOutlet = document.createElement("div"); publicOutlet.id = "public-outlet"; publicOutlet.style.width="100%"; publicOutlet.style.maxWidth="28rem"; publicScreen.appendChild(publicOutlet);
   const shell = document.createElement("div"); shell.className="app-shell"; shell.style.display="none";
   shell.innerHTML = `
-    <aside class="sidebar"><div class="sidebar-brand"><img src="assets/logo.svg" alt="NATRA"/><span class="sidebar-brand-natra">NATRA</span><span class="sidebar-brand-name">Cashier</span></div><nav class="sidebar-nav" id="sidebar-nav"></nav><div class="sidebar-footer"><div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem"><span id="current-user-label" style="color:var(--color-paper-ink-soft);font-size:var(--text-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><button id="logout-btn" style="color:var(--color-navy-bright);font-size:var(--text-sm);font-weight:650">Log out</button></div><div style="margin-top:.45rem;color:#6f88a3;font-size:.68rem">NATRA Management</div></div></aside>
+    <aside class="sidebar"><div class="sidebar-brand"><span class="logo-placeholder">logo should be here</span><span class="sidebar-brand-natra">NATRA</span><span class="sidebar-brand-name">Cashier</span></div><nav class="sidebar-nav" id="sidebar-nav"></nav><div class="sidebar-footer"><div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem"><span id="current-user-label" style="color:var(--color-paper-ink-soft);font-size:var(--text-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><button id="logout-btn" style="color:var(--color-navy-bright);font-size:var(--text-sm);font-weight:650">Log out</button></div><div style="margin-top:.45rem;color:#6f88a3;font-size:.68rem">NATRA Management</div></div></aside>
     <div class="main"><header class="header"><div class="header-title" id="header-title"></div><div class="header-company" id="header-company"></div><div class="header-actions" id="header-actions"></div></header><div class="content"><div class="content-inner" id="app-outlet"></div></div></div>`;
-  appRoot.append(publicScreen,shell); mountToastStack(appRoot); renderNavItems(shell.querySelector("#sidebar-nav"));
-  shell.querySelector("#logout-btn").addEventListener("click",()=>{setUser(null);navigate("/login")});
+  appRoot.append(publicScreen,shell); mountToastStack(appRoot); mountSyncIndicator(shell.querySelector(".header")); renderNavItems(shell.querySelector("#sidebar-nav"));
+  shell.querySelector("#logout-btn").addEventListener("click",async()=>{try{await api.auth.logout()}catch(_err){/* leaving anyway */}setUser(null);navigate("/login")});
   return {publicScreen,publicOutlet,shell,appOutlet:shell.querySelector("#app-outlet")};
 }
 
@@ -46,6 +48,7 @@ function promotePageActions(appOutlet, shell) {
 async function bootstrap(){
   const {publicScreen,publicOutlet,shell,appOutlet}=buildLayouts();
   registerRoutes({
+    "/activate":{loader:()=>import("./auth/activation.js"),public:true,title:"Activate"},
     "/setup":{loader:()=>import("./auth/initialization.js"),public:true,title:"Setup"},
     "/login":{loader:()=>import("./auth/login.js"),public:true,title:"Login"},
     "/dashboard":{loader:()=>import("./pages/dashboard.js"),title:"Dashboard"},
@@ -91,6 +94,29 @@ async function bootstrap(){
     const companyEl=shell.querySelector("#header-company");
     if(companyEl) companyEl.textContent=settings.restaurant_name||"";
   });
+  // P1-92: the backend says nobody is logged in (e.g. the session was lost) -> back to the login screen.
+  api.setNotLoggedInHandler(()=>{
+    if(!store.getState().user) return; // already on the way out: do nothing, no toast loop
+    setUser(null);
+    pushToast("Your session has ended. Please log in again.","info");
+    navigate("/login");
+  });
+  // P4-16: the backend says there is no valid license (none yet, or locked) -> the activation screen.
+  api.setLicenseProblemHandler((err)=>{
+    if(window.location.hash==="#/activate") return; // already there: no toast loop
+    setUser(null);
+    const code=licenseLockCode(err);
+    if(code) pushToast(lockMessage(code),"error");
+    navigate("/activate");
+  });
+  // The license comes first: setup and login are only reachable once it is active.
+  let licensed=false;
+  try{licensed=(await api.license.status()).status==="active"}catch(err){pushToast(typeof err==="string"?err:"Couldn't read the license status.","error",0)}
+  if(!licensed){navigate("/activate");return}
+  await continueAfterLicense();
+}
+/** Next screen once the license is active: first-run setup, or login. */
+export async function continueAfterLicense(){
   let initialized=false;try{initialized=await api.auth.isInitialized()}catch(err){pushToast(typeof err==="string"?err:"Couldn't reach the local database.","error",0)}
   if(!initialized){navigate("/setup");return} navigate("/login");
 }

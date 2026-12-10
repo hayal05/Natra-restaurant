@@ -72,10 +72,17 @@ export function renderDonutChart(
   if (centerValue) {
     const center = document.createElement("div");
     center.className = "donut-chart-center";
-    center.innerHTML = `
-      <div class="donut-chart-center-value">${centerValue}</div>
-      ${centerLabel ? `<div class="donut-chart-center-label">${centerLabel}</div>` : ""}
-    `;
+    // DOM calls: the value and label are text, never markup (P5-01).
+    const value = document.createElement("div");
+    value.className = "donut-chart-center-value";
+    value.textContent = String(centerValue);
+    center.appendChild(value);
+    if (centerLabel) {
+      const label = document.createElement("div");
+      label.className = "donut-chart-center-label";
+      label.textContent = String(centerLabel);
+      center.appendChild(label);
+    }
     figure.appendChild(center);
   }
 
@@ -87,11 +94,17 @@ export function renderDonutChart(
     const row = document.createElement("div");
     row.className = "donut-legend-item";
     const tone = SEGMENT_TONES[i % SEGMENT_TONES.length];
-    row.innerHTML = `
-      <span class="donut-legend-swatch" style="background: var(--color-${tone})"></span>
-      <span class="donut-legend-label" title="${item.label}">${item.label}</span>
-      <span class="donut-legend-value">${formatValue(item.value)}</span>
-    `;
+    const swatch = document.createElement("span");
+    swatch.className = "donut-legend-swatch";
+    swatch.style.background = `var(--color-${tone})`;
+    const label = document.createElement("span");
+    label.className = "donut-legend-label";
+    label.title = String(item.label);
+    label.textContent = String(item.label);
+    const value = document.createElement("span");
+    value.className = "donut-legend-value";
+    value.textContent = String(formatValue(item.value));
+    row.append(swatch, label, value);
     legend.appendChild(row);
   });
   wrap.appendChild(legend);

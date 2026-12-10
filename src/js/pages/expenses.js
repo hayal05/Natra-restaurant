@@ -10,7 +10,7 @@ import { setHeaderActions } from "../components/header.js";
 import { createStatCard } from "../components/stat-card.js";
 import { renderTable } from "../components/table.js";
 import { openModal, closeModal } from "../components/modal.js";
-import { formatMoney } from "../utils/currency.js";
+import { formatMoney, parseMoney, sumMinor } from "../utils/currency.js";
 import { formatDate, todayIso } from "../utils/dates.js";
 import { firstError, isNonEmpty, isPositiveNumber } from "../utils/validation.js";
 
@@ -59,7 +59,7 @@ async function loadExpenses(els) {
     return; // toast already shown
   }
 
-  const total = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const total = sumMinor(expenses.map((e) => e.amount)) ?? 0; // integer minor units
   const byCategory = new Map();
   expenses.forEach((e) => byCategory.set(e.category, (byCategory.get(e.category) ?? 0) + e.amount));
   const topCategory = [...byCategory.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -105,13 +105,15 @@ function openExpenseModal(els) {
     </div>
     <div class="field">
       <label class="field-label" for="expense-date">Date</label>
-      <input class="input" id="expense-date" name="expenseDate" type="date" value="${todayIso()}" />
+      <input class="input" id="expense-date" name="expenseDate" type="date" />
     </div>
     <div class="field">
       <label class="field-label" for="expense-description">Description (optional)</label>
       <input class="input" id="expense-description" name="description" type="text" />
     </div>
   `;
+
+  form.expenseDate.value = todayIso();
 
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "btn btn-secondary";
@@ -130,7 +132,7 @@ function openExpenseModal(els) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const category = form.category.value.trim();
-    const amount = Number(form.amount.value);
+    const amount = parseMoney(form.amount.value); // minor units, null if invalid
     const description = form.description.value.trim();
     const expenseDate = form.expenseDate.value ? `${form.expenseDate.value} 00:00:00` : null;
 

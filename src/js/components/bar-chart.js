@@ -22,7 +22,7 @@ export function renderBarChart(container, { items, formatValue = (v) => String(v
     return;
   }
 
-  const maxAbs = Math.max(...items.map((i) => Math.abs(i.value)), 0.01);
+  const maxAbs = Math.max(...items.map((i) => Math.abs(i.value)), 1);
 
   const wrap = document.createElement("div");
   wrap.className = "chart-bars";

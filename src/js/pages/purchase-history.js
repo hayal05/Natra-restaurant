@@ -3,7 +3,7 @@ import { store, withErrorToast } from "../state.js";
 import { navigate } from "../router.js";
 import { clearHeaderActions } from "../components/header.js";
 import { renderTable } from "../components/table.js";
-import { formatMoney } from "../utils/currency.js";
+import { formatMoney, formatNumber, sumMinor } from "../utils/currency.js";
 
 export const title = "Raw Material Purchase History";
 // Never compare locale-formatted dates. Windows WebView may format en-CA
@@ -25,7 +25,7 @@ const eatDate = value => {
 const quoteCsv = v => '"'+String(v??"").replace(/"/g,'""')+'"';
 const csvValue = records => [
   ["Purchase date (EAT)","Material","Quantity","Unit","Unit cost","Total cost","Supplier","Notes"],
-  ...records.map(r=>[r.localDate,r.material,r.quantity,r.unit,r.unit_cost,r.total_cost,r.supplier||"",r.note||""])
+  ...records.map(r=>[r.localDate,r.material,r.quantity,r.unit,formatNumber(r.unit_cost),formatNumber(r.total_cost),r.supplier||"",r.note||""])
 ].map(row=>row.map(quoteCsv).join(",")).join("\r\n");
 
 export async function render(container) {
@@ -65,7 +65,7 @@ export async function render(container) {
   const byId=new Map(materials.map(m=>[String(m.id),m]));
   const records=purchases.map(p=>{
     const m=byId.get(String(p.raw_material_id));
-    return {...p,localDate:eatDate(p.purchase_date),material:m?.name??("#"+p.raw_material_id),unit:m?.unit??""};
+    return {...p,localDate:eatDate(p.purchase_date),material:m?.name??"(removed material)",unit:m?.unit??""};
   });
   for(const m of materials){
     const option=document.createElement("option");option.value=String(m.id);option.textContent=m.name;
@@ -79,7 +79,7 @@ export async function render(container) {
     const month=el("purchase-month").value,from=el("purchase-from").value,to=el("purchase-to").value;
     const material=el("purchase-material").value,query=el("purchase-search").value.toLowerCase().trim();
     visible=records.filter(r=>(!month||r.localDate.startsWith(month))&&(!from||r.localDate>=from)&&(!to||r.localDate<=to)&&(!material||String(r.raw_material_id)===material)&&(!query||[r.material,r.supplier,r.note].some(v=>String(v??"").toLowerCase().includes(query))));
-    const total=visible.reduce((n,r)=>n+Number(r.total_cost),0);
+    const total=sumMinor(visible.map(r=>r.total_cost))??0;
     el("purchase-summary").textContent=`${visible.length} purchase(s) · ${formatMoney(total,currency)} total`;
     renderTable(el("purchase-history-table"),{
       columns:[

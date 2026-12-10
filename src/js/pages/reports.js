@@ -13,6 +13,7 @@ import { createStatCard } from "../components/stat-card.js";
 import { renderTable } from "../components/table.js";
 import { renderBarChart } from "../components/bar-chart.js";
 import { formatMoney } from "../utils/currency.js";
+import { escapeHtml } from "../utils/html.js";
 import { monthName, monthRange, dateRange, todayIso, formatDate } from "../utils/dates.js";
 
 export const title = "Reports";
@@ -84,15 +85,24 @@ export async function render(container) {
   dailyDateInput.value = state.dailyDate;
 
   const monthSelect = container.querySelector("#month-select");
-  monthSelect.innerHTML = Array.from({ length: 12 }, (_, i) => i + 1)
-    .map((m) => `<option value="${m}" ${m === state.month ? "selected" : ""}>${monthName(m)}</option>`)
-    .join("");
+  monthSelect.innerHTML = "";
+  for (let m = 1; m <= 12; m += 1) {
+    const option = document.createElement("option");
+    option.value = String(m);
+    option.textContent = monthName(m);
+    option.selected = m === state.month;
+    monthSelect.appendChild(option);
+  }
 
   const yearSelect = container.querySelector("#year-select");
   const currentYear = now.getFullYear();
-  yearSelect.innerHTML = [currentYear, currentYear - 1, currentYear - 2]
-    .map((y) => `<option value="${y}">${y}</option>`)
-    .join("");
+  yearSelect.innerHTML = "";
+  [currentYear, currentYear - 1, currentYear - 2].forEach((y) => {
+    const option = document.createElement("option");
+    option.value = String(y);
+    option.textContent = String(y);
+    yearSelect.appendChild(option);
+  });
 
   // The router moves this page's DOM out of `container` into the live outlet
   // once render() resolves, leaving `container` itself empty. Every element a
@@ -169,13 +179,18 @@ async function loadDailyReport(els, state) {
   renderProductTable(els.dailyCookableTable, cookable, currency, "No cookable items sold on this day.");
 }
 
+// Average per unit, rounded to a whole minor unit (formatMoney needs integers).
+function averageMinor(totalMinor, quantity) {
+  return quantity ? Math.round(totalMinor / quantity) : 0;
+}
+
 function renderProductTable(host, rows, currency, emptyMessage) {
   renderTable(host, {
     columns: [
       { key: "item_name", label: "Item" },
       { key: "quantity_sold", label: "Qty", numeric: true },
-      { key: "unit_price", label: "Unit price", numeric: true, format: (r) => formatMoney(r.total_sales / r.quantity_sold, currency) },
-      { key: "unit_cost", label: "Unit cost", numeric: true, format: (r) => formatMoney(r.total_cost / r.quantity_sold, currency) },
+      { key: "unit_price", label: "Unit price", numeric: true, format: (r) => formatMoney(averageMinor(r.total_sales, r.quantity_sold), currency) },
+      { key: "unit_cost", label: "Unit cost", numeric: true, format: (r) => formatMoney(averageMinor(r.total_cost, r.quantity_sold), currency) },
       { key: "total_sales", label: "Total", numeric: true, format: (r) => formatMoney(r.total_sales, currency) },
     ],
     rows,
@@ -241,12 +256,6 @@ function printDailyReport(els, state) {
   renderProductTable(cookableTable, cookable, currency, "No cookable items sold on this day.");
 
   window.print();
-}
-
-function escapeHtml(value) {
-  const div = document.createElement("div");
-  div.textContent = value ?? "";
-  return div.innerHTML;
 }
 
 async function loadReport(els, { year, month }) {

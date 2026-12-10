@@ -10,7 +10,7 @@ export async function render(container) {
   card.className = "auth-card";
   card.innerHTML = `
     <div class="auth-card-brand">
-      <img src="assets/logo.svg" alt="NATRA" />
+      <span class="logo-placeholder">logo should be here</span>
       <span class="sidebar-brand-name" style="color:var(--color-ink);font-size:1.15rem;">NATRA</span>
     </div>
     <h1 class="auth-card-heading">Welcome back</h1>

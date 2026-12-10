@@ -7,9 +7,10 @@ import { store, pushToast, withErrorToast } from "../state.js";
 import { clearHeaderActions } from "../components/header.js";
 import { renderTable } from "../components/table.js";
 import { openModal, closeModal } from "../components/modal.js";
-import { formatMoney, formatNumber } from "../utils/currency.js";
+import { formatMoney, formatNumber, multiplyMinor, sumMinor } from "../utils/currency.js";
+import { escapeHtml } from "../utils/html.js";
 import { humanizeEnum } from "../utils/formatting.js";
-import { waiterReceiptHtml, printWaiterReceipt } from "../utils/waiter-receipt.js";
+import { waiterReceiptHtml, printWaiterReceipt, shortRef } from "../utils/waiter-receipt.js";
 import { todayIso, daysAgoIso, dateRange, formatDateTime } from "../utils/dates.js";
 
 // Sales can only be reversed within this many hours of being made — must
@@ -55,7 +56,7 @@ export async function render(container) {
         <div class="field"><label class="field-label" for="payment-select">Payment method</label><select class="select" id="payment-select"><option value="cash">Cash</option><option value="card">Card</option><option value="other">Other</option></select></div>
         <div class="pos-cart-heading">Selected items</div>
         <div id="cart-lines"></div>
-        <div class="pos-total"><span class="field-label">Total</span><span class="ticket-card-value" id="cart-total">${formatMoney(0)}</span></div>
+        <div class="pos-total"><span class="field-label">Total</span><span class="ticket-card-value" id="cart-total">${escapeHtml(formatMoney(0))}</span></div>
         <label for="pos-print-switch" style="display:flex;align-items:center;gap:10px;margin-top:var(--space-3);font-size:var(--text-sm);cursor:pointer"><input id="pos-print-switch" type="checkbox" role="switch" style="width:18px;height:18px;accent-color:var(--color-navy,#234)" /><span>Ask to print receipt after sale</span></label>
         <button class="btn btn-primary" id="checkout-btn" style="width:100%;margin-top:var(--space-4)" disabled>Complete sale</button>
       </div>
@@ -114,9 +115,20 @@ export async function render(container) {
     ]);
     allItems = Array.isArray(items) ? items : [];
     allWaiters = Array.isArray(waiters) ? waiters : [];
-    waiterSelect.innerHTML = allWaiters.length
-      ? allWaiters.map((w) => `<option value="${w.id}">${escapeHtml(w.full_name)}</option>`).join("")
-      : `<option value="">No active waiters - add one first</option>`;
+    waiterSelect.innerHTML = "";
+    if (allWaiters.length) {
+      allWaiters.forEach((w) => {
+        const option = document.createElement("option");
+        option.value = w.id;
+        option.textContent = w.full_name;
+        waiterSelect.appendChild(option);
+      });
+    } else {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "No active waiters - add one first";
+      waiterSelect.appendChild(option);
+    }
   } catch {
     return;
   }
@@ -124,8 +136,16 @@ export async function render(container) {
   const itemId = (item) => String(item.id);
   const categoryName = (item) => item.category_name || item.category || item.categoryName || "-";
   const itemType = (item) => item.type || item.item_type || item.itemType || "";
-  const itemPrice = (item) => Number(item.selling_price ?? item.sellingPrice ?? 0);
-  const lineTotal = (line) => itemPrice(line.item) * line.quantity;
+  // All money in the cart is integer minor units (the backend's selling_price,
+  // see utils/currency.js); never multiplied or added as decimals.
+  const itemPrice = (item) => {
+    const price = item.selling_price ?? item.sellingPrice ?? 0;
+    return Number.isSafeInteger(price) ? price : 0;
+  };
+  /** Minor units, or null if the amount is too large to stay exact. */
+  const lineTotal = (line) => multiplyMinor(itemPrice(line.item), line.quantity);
+  const cartTotal = (lines) => sumMinor(lines.map(lineTotal));
+  const showMinor = (minor) => (minor === null ? "—" : formatNumber(minor));
 
   function syncAddButton(button) {
     const quantity = cart.get(String(button.dataset.itemId))?.quantity || 0;
@@ -153,7 +173,7 @@ export async function render(container) {
     const filtered = allItems.filter((item) => {
       if (filterType && itemType(item) !== filterType) return false;
       if (!query) return true;
-      return [item.name, categoryName(item), itemPrice(item)].some((value) => String(value ?? "").toLocaleLowerCase().includes(query));
+      return [item.name, categoryName(item), formatNumber(itemPrice(item))].some((value) => String(value ?? "").toLocaleLowerCase().includes(query));
     });
 
     renderTable(itemTable, {
@@ -181,11 +201,11 @@ export async function render(container) {
   function renderCart() {
     const rows = Array.from(cart.values());
     const totalQuantity = rows.reduce((sum, line) => sum + line.quantity, 0);
-    const saleTotal = rows.reduce((sum, line) => sum + lineTotal(line), 0);
+    const saleTotal = cartTotal(rows); // null if the cart is too large to total exactly
 
     cartCountEl.textContent = `${totalQuantity} item${totalQuantity === 1 ? "" : "s"}`;
-    cartTotalEl.textContent = formatMoney(saleTotal, currency);
-    checkoutBtn.disabled = rows.length === 0;
+    cartTotalEl.textContent = saleTotal === null ? "Too large" : formatMoney(saleTotal, currency);
+    checkoutBtn.disabled = rows.length === 0 || saleTotal === null;
 
     cartLines.innerHTML = "";
     if (!rows.length) {
@@ -212,7 +232,7 @@ export async function render(container) {
 
       const priceCell = document.createElement("td");
       priceCell.className = "col-numeric";
-      priceCell.textContent = formatNumber(itemPrice(line.item));
+      priceCell.textContent = showMinor(itemPrice(line.item));
 
       const qtyCell = document.createElement("td");
       qtyCell.className = "col-numeric";
@@ -246,7 +266,7 @@ export async function render(container) {
 
       const totalCell = document.createElement("td");
       totalCell.className = "col-numeric";
-      totalCell.textContent = formatNumber(lineTotal(line));
+      totalCell.textContent = showMinor(lineTotal(line));
 
       tr.append(itemCell, priceCell, qtyCell, totalCell);
       tbody.appendChild(tr);
@@ -320,7 +340,7 @@ export async function render(container) {
       // badge) for audit purposes, but shouldn't count toward the period's
       // total, matching how the backend excludes them from every revenue figure.
       const activeSales = sales.filter((sale) => !sale.is_reversed);
-      const total = activeSales.reduce((sum, sale) => sum + Number(sale.total_amount || 0), 0);
+      const total = sumMinor(activeSales.map((sale) => sale.total_amount ?? 0)) ?? 0;
       dailyHistoryTotalEl.textContent = `${activeSales.length} sale${activeSales.length === 1 ? "" : "s"} - ${formatMoney(total, currency)}`;
       renderTable(table, {
         columns: [
@@ -328,7 +348,7 @@ export async function render(container) {
             if (isSingleDay) { const value = String(sale.created_at || ""); return value.includes("T") ? value.split("T")[1].slice(0, 5) : value.slice(11, 16) || "-"; }
             return formatDateTime(sale.created_at);
           } },
-          { key: "waiter_id", label: "Waiter", format: (sale) => waiterById.get(sale.waiter_id) || `Waiter #${sale.waiter_id}` },
+          { key: "waiter_id", label: "Waiter", format: (sale) => waiterById.get(sale.waiter_id) || `Waiter #${shortRef(sale.waiter_id)}` },
           { key: "total_quantity", label: "Qty", numeric: true },
           { key: "payment_method", label: "Payment", format: (sale) => humanizeEnum(sale.payment_method) },
           { key: "total_amount", label: "Total", numeric: true, format: (sale) => formatMoney(sale.total_amount, currency) },
@@ -355,7 +375,7 @@ export async function render(container) {
 
   function confirmReverseSale(sale) {
     const body = document.createElement("div");
-    body.innerHTML = `<p style="font-size:var(--text-sm);color:var(--color-ink-soft);">This voids the sale of <strong>${formatMoney(sale.total_amount, currency)}</strong> and removes it from revenue, cost, and waiter-receivable totals. The record stays in history, marked as reversed. This can't be undone.</p>`;
+    body.innerHTML = `<p style="font-size:var(--text-sm);color:var(--color-ink-soft);">This voids the sale of <strong>${escapeHtml(formatMoney(sale.total_amount, currency))}</strong> and removes it from revenue, cost, and waiter-receivable totals. The record stays in history, marked as reversed. This can't be undone.</p>`;
     const cancel = document.createElement("button");
     cancel.className = "btn btn-secondary"; cancel.type = "button"; cancel.textContent = "Cancel";
     cancel.addEventListener("click", closeModal);
@@ -387,7 +407,7 @@ export async function render(container) {
   await renderDailyHistory();
 
   checkoutBtn.addEventListener("click", async () => {
-    const waiterId = Number(waiterSelect.value);
+    const waiterId = waiterSelect.value; // UUID string
     if (!waiterId) return pushToast("Select a waiter before completing the sale.", "error");
     if (!cart.size) return pushToast("Add at least one item before completing the sale.", "error");
     const lines = Array.from(cart.values()).map(({ item, quantity }) => ({ item_id: item.id, quantity: Math.floor(quantity) })).filter((line) => line.quantity > 0);
@@ -395,11 +415,12 @@ export async function render(container) {
     button.disabled = true;
     button.textContent = "Completing...";
     try {
-      const result = await api.pos.checkout({ waiter_id: waiterId, user_id: store.getState().user?.id ?? null, payment_method: paymentSelect.value, lines, note: null });
-      const completedTotal = Number(result?.sale?.total_amount ?? lines.reduce((sum, line) => {
+      const result = await api.pos.checkout({ waiter_id: waiterId, payment_method: paymentSelect.value, lines, note: null });
+      // The backend's saved total (minor units) is the truth; the cart sum is only a fallback.
+      const completedTotal = result?.sale?.total_amount ?? sumMinor(lines.map((line) => {
         const item = allItems.find((candidate) => itemId(candidate) === String(line.item_id));
-        return sum + itemPrice(item || {}) * line.quantity;
-      }, 0));
+        return multiplyMinor(itemPrice(item || {}), line.quantity);
+      })) ?? 0;
       pushToast(`Sale completed - ${formatMoney(completedTotal, currency)}.`, "success");
       cart = new Map();
       renderItemTable();
@@ -408,7 +429,7 @@ export async function render(container) {
       // Never make a print/preview error look like checkout failed.
       if (printSwitch.checked) {
         try {
-          const waiterName = allWaiters.find((w) => w.id === waiterId)?.full_name || `Waiter #${waiterId}`;
+          const waiterName = allWaiters.find((w) => w.id === waiterId)?.full_name || `Waiter #${shortRef(waiterId)}`;
           const { settings, user } = store.getState();
           const receipt = waiterReceiptHtml({
             result,
@@ -418,7 +439,7 @@ export async function render(container) {
             currency: settings?.currency || currency,
           });
           const note = document.createElement("div");
-          note.textContent = `Sale #${result.sale.id} saved. Print the receipt for ${waiterName}?`;
+          note.textContent = `Sale #${shortRef(result.sale.id)} saved. Print the receipt for ${waiterName}?`;
           const skip = document.createElement("button");
           skip.className = "btn btn-secondary";
           skip.type = "button";
@@ -447,10 +468,4 @@ export async function render(container) {
       button.disabled = cart.size === 0;
     }
   });
-}
-
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text ?? "";
-  return div.innerHTML;
 }

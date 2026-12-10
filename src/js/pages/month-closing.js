@@ -11,7 +11,6 @@ const eatToday = () => {
   const get = name => parts.find(p => p.type === name)?.value;
   return { year:Number(get("year")),month:Number(get("month")) };
 };
-const safeText = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 export async function render(container) {
   const now=eatToday();
@@ -20,7 +19,7 @@ export async function render(container) {
   container.innerHTML=`
     <div class="page-heading"><div><h1>Month-End Closing</h1><p class="page-subtitle">Enter unused raw materials at month end. Their quantities and values carry forward automatically.</p></div></div>
     <div class="card"><div class="card-header"><span class="card-title">Closing period</span><button type="button" class="btn btn-secondary btn-sm" id="back-materials">Materials & purchases</button></div>
-      <div class="field" style="max-width:230px"><label class="field-label" for="closing-period">Month</label><input class="input" type="month" id="closing-period" value="${initial}"/></div>
+      <div class="field" style="max-width:230px"><label class="field-label" for="closing-period">Month</label><input class="input" type="month" id="closing-period" /></div>
       <p id="closing-status" style="margin:12px 0"></p>
       <div class="table-wrap"><table class="data-table" style="width:100%"><thead><tr><th>Raw material</th><th>This month purchased</th><th>Remaining</th><th>Carried forward</th></tr></thead><tbody id="closing-rows"></tbody></table></div>
       <p style="font-size:var(--text-sm);color:var(--color-ink-soft);margin-top:12px">Remaining is the physical stock left, including any stock carried from the previous month. Cost valuation is calculated automatically.</p>
@@ -31,6 +30,7 @@ export async function render(container) {
       </div>
     </div>`;
   const period=container.querySelector("#closing-period");
+  period.value=initial; // set as a value, not written into the markup (P5-01)
   const rows=container.querySelector("#closing-rows");
   const status=container.querySelector("#closing-status");
   const save=container.querySelector("#save-closing");
@@ -63,7 +63,7 @@ export async function render(container) {
   function values() {
     if(!current||!current.materials.length)throw Error("No raw materials to close.");
     return current.materials.map(m=>{
-      const input=Array.from(rows.querySelectorAll("input")).find(x=>Number(x.dataset.materialId)===m.raw_material_id);
+      const input=Array.from(rows.querySelectorAll("input")).find(x=>x.dataset.materialId===m.raw_material_id);
       const raw=input?.value.trim()||"";
       if(raw==="")throw Error(`Enter remaining quantity for ${m.name}`);
       const value=Number(raw);

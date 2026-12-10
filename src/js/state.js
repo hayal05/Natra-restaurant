@@ -1,3 +1,6 @@
+import { setCurrencyScale } from "./utils/currency.js";
+import { isNotLoggedIn } from "./utils/session.js";
+
 /**
  * Small pub/sub store. No framework — just enough reactivity for
  * plain-JS pages to re-render when the bits they care about change.
@@ -38,6 +41,8 @@ export function setUser(user) {
 }
 
 export function setSettings(settings) {
+  // Keep the money helpers on the restaurant's currency scale (minor units per major unit).
+  setCurrencyScale(settings?.currency_scale);
   store.setState({ settings });
 }
 
@@ -74,7 +79,8 @@ export async function withErrorToast(action) {
   try {
     return await action();
   } catch (err) {
-    pushToast(typeof err === "string" ? err : "Something went wrong.", "error");
+    // "Not logged in" is handled by api.js (back to the login screen), so no raw error toast.
+    if (!isNotLoggedIn(err)) pushToast(typeof err === "string" ? err : "Something went wrong.", "error");
     throw err;
   }
 }

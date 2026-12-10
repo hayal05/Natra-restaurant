@@ -28,18 +28,19 @@ export function renderVerticalBarChart(container, { groups, series, formatValue 
 
   const legend = document.createElement("div");
   legend.className = "vbar-chart-legend";
-  legend.innerHTML = series
-    .map(
-      (s) => `
-        <span class="vbar-chart-legend-item">
-          <span class="vbar-chart-legend-swatch" style="background: var(--color-${s.tone})"></span> ${s.label}
-        </span>
-      `
-    )
-    .join("");
+  series.forEach((s) => {
+    const item = document.createElement("span");
+    item.className = "vbar-chart-legend-item";
+    const swatch = document.createElement("span");
+    swatch.className = "vbar-chart-legend-swatch";
+    swatch.style.background = `var(--color-${s.tone})`;
+    item.appendChild(swatch);
+    item.appendChild(document.createTextNode(` ${s.label}`));
+    legend.appendChild(item);
+  });
   wrap.appendChild(legend);
 
-  const maxAbs = Math.max(...groups.flatMap((g) => g.values.map((v) => Math.abs(v))), 0.01);
+  const maxAbs = Math.max(...groups.flatMap((g) => g.values.map((v) => Math.abs(v))), 1);
 
   const groupsEl = document.createElement("div");
   groupsEl.className = "vbar-chart-groups";
