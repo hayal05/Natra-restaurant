@@ -5,13 +5,20 @@
 //! 2. Open it and run any pending migrations (see `database::migrations`).
 //! 3. Register the connection as managed Tauri state so every command
 //!    handler in `commands/` can access it.
+//! 4. Verify the stored activation key and cache the verdict (`license::state::LicenseState`).
+//! 5. Register the (initially empty) login `session::Session` the same way.
 
 pub mod backup;
 pub mod commands;
 pub mod database;
 pub mod errors;
+pub mod ids;
+pub mod license;
+pub mod money;
 pub mod models;
 pub mod services;
+pub mod session;
+pub mod supervise;
 pub mod sync;
 
 use database::Db;
@@ -19,6 +26,7 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    supervise::install_panic_hook();
     tauri::Builder::default()
         .setup(|app| {
             let app_data_dir = app
@@ -31,9 +39,37 @@ pub fn run() {
 
             let db_path = app_data_dir.join("natra.db");
 
-            let db = Db::init(&db_path).expect("failed to initialize local database");
+            // A release build has no console, so a refused start (a newer database, a failed migration) would be
+            // invisible. Leave the reason in a plain file next to the data (P5-18), then stop with the same error.
+            let db = match Db::init(&db_path) {
+                Ok(db) => db,
+                Err(err) => {
+                    let _ = std::fs::write(
+                        app_data_dir.join("startup-error.txt"),
+                        format!("NATRA could not open its data and stopped.\r\n\r\n{err}\r\n\r\nYour data file is {}. Nothing was deleted. Earlier copies are in the backups folder next to it.\r\n", db_path.display()),
+                    );
+                    return Err(Box::new(err));
+                }
+            };
 
             app.manage(db);
+
+            // The activation key is verified again from scratch on every start (P4-12): signature, fields,
+            // this computer, expiry and the clock. The verdict is cached here; a missing key shows the
+            // activation screen and a bad one (edited, copied, expired, clock set back) locks the app.
+            let license_status = license::state::check_startup(
+                &app_data_dir,
+                license::machine::machine_code(),
+                chrono::Utc::now(),
+            );
+            app.manage(license::state::LicenseState::new(license_status));
+            app.manage(license::gate::LicenseDir(app_data_dir.clone()));
+
+            // Nobody is logged in at startup; `login` and `initialize_admin` fill it in; `logout` empties it.
+            app.manage(session::Session::new());
+
+            // The sync database password lives in the OS credential store, never in SQLite.
+            app.manage(sync::credentials::PasswordStoreState::keyring());
 
             // Sync is a no-op every tick until Settings > sync_enabled
             // is turned on (see sync::manager::run_once), so it's safe
@@ -48,9 +84,22 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::license::activation_status,
+            commands::license::activate,
+            commands::license::machine_code,
+            commands::license::save_license_request,
+            commands::license::request_license,
+            commands::license::link_license_request,
+            commands::license::pending_license_request,
+            commands::license::check_license_request,
             commands::auth::is_initialized,
             commands::auth::initialize_admin,
+            commands::auth::join_restaurant,
+            commands::auth::join_with_setup_code,
             commands::auth::login,
+            commands::auth::logout,
+            commands::auth::change_password,
+            commands::auth::confirm_password,
             commands::waiters::create_waiter,
             commands::waiters::list_waiters,
             commands::waiters::set_waiter_active,
@@ -87,10 +136,19 @@ pub fn run() {
             commands::dashboard::dashboard_summary,
             commands::settings::get_settings,
             commands::settings::update_general_settings,
+            commands::settings::save_sync_config,
+            commands::settings::test_sync_connection,
+            commands::settings::clear_sync_config,
+            commands::settings::sync_config_status,
+            commands::settings::import_sync_ca,
             commands::settings::enable_sync,
             commands::settings::disable_sync,
             commands::settings::sync_now,
+            commands::settings::sync_status,
             commands::settings::sync_queue_status,
+            commands::settings::sync_problems,
+            commands::settings::retry_failed_sync,
+            commands::settings::export_setup_code,
             commands::backup::backup_status,
             commands::backup::backup_now,
             commands::backup::set_backup_enabled,

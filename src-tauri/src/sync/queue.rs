@@ -1,4 +1,4 @@
-//! The local outbox (`sync_queue`, see `migrations/005_sync.sql`).
+//! The local outbox (`sync_queue`, see `migrations/005_sync.sql`, rebuilt by 033).
 //!
 //! Every local write to a syncable table is meant to land a row here —
 //! that's the hook point services will call into as they're wired up
@@ -12,16 +12,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::database::schema::sync_operation as op;
 use crate::database::schema::sync_status as status;
-use crate::errors::AppResult;
+use crate::errors::{AppError, AppResult};
 
 /// A single outbox entry, as read back from `sync_queue`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct QueueEntry {
     pub id: i64,
     pub table_name: String,
-    pub record_id: i64,
+    /// UUID of the affected row.
+    pub record_id: String,
     pub operation: Operation,
-    /// JSON snapshot of the row at write time. `None` for deletes.
+    /// JSON snapshot of the row at write time (see `sync::record`).
     pub payload: Option<String>,
     pub status: String,
     pub attempts: i64,
@@ -38,7 +39,7 @@ pub enum Operation {
 }
 
 impl Operation {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Operation::Insert => op::INSERT,
             Operation::Update => op::UPDATE,
@@ -46,12 +47,17 @@ impl Operation {
         }
     }
 
-    fn from_str(s: &str) -> Self {
+    /// Parse the stored text. An unknown value (a damaged or hand-edited
+    /// database; the CHECK constraint should prevent it) is an error the
+    /// caller can report, never a panic inside the sync loop.
+    fn from_str(s: &str) -> AppResult<Self> {
         match s {
-            v if v == op::INSERT => Operation::Insert,
-            v if v == op::UPDATE => Operation::Update,
-            v if v == op::DELETE => Operation::Delete,
-            other => unreachable!("sync_queue.operation CHECK constraint allows only insert/update/delete, got {other}"),
+            v if v == op::INSERT => Ok(Operation::Insert),
+            v if v == op::UPDATE => Ok(Operation::Update),
+            v if v == op::DELETE => Ok(Operation::Delete),
+            other => Err(AppError::Internal(format!(
+                "sync_queue.operation has an unknown value {other:?} (expected insert, update or delete)"
+            ))),
         }
     }
 }
@@ -68,7 +74,13 @@ impl QueueEntry {
             id: row.get("id")?,
             table_name: row.get("table_name")?,
             record_id: row.get("record_id")?,
-            operation: Operation::from_str(&operation),
+            operation: Operation::from_str(&operation).map_err(|e| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    3,
+                    rusqlite::types::Type::Text,
+                    Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())),
+                )
+            })?,
             payload: row.get("payload")?,
             status: row.get("status")?,
             attempts: row.get("attempts")?,
@@ -80,13 +92,12 @@ impl QueueEntry {
 }
 
 /// Queue a local mutation for the next sync push. `payload` should be a
-/// JSON object snapshot of the row (column name -> value) for insert/
-/// update; pass `None` for deletes, since there's nothing left to push
-/// but the id.
+/// JSON object snapshot of the row (column name -> value). Services
+/// should call `sync::record_change`, which builds it, instead.
 pub fn enqueue(
     conn: &Connection,
     table_name: &str,
-    record_id: i64,
+    record_id: &str,
     operation: Operation,
     payload: Option<&serde_json::Value>,
 ) -> AppResult<()> {
@@ -139,6 +150,27 @@ pub fn mark_failed(conn: &Connection, id: i64, error: &str) -> AppResult<()> {
     Ok(())
 }
 
+/// Park an entry at once (status `failed`) without waiting for `MAX_ATTEMPTS`: used for refusals
+/// that retrying can never fix (see `sync::problems`). Keeps `attempts` and `last_error`.
+pub fn park(conn: &Connection, id: i64) -> AppResult<()> {
+    conn.execute(
+        "UPDATE sync_queue SET status = ?1 WHERE id = ?2 AND status = ?3",
+        rusqlite::params![status::FAILED, id, status::PENDING],
+    )?;
+    Ok(())
+}
+
+/// Give every parked (`failed`) entry a fresh start: back to `pending` with `attempts` 0. The old
+/// `last_error` stays until the next result replaces it. Returns how many were reset. Used by the
+/// "Try again" button after the cause was fixed.
+pub fn requeue_failed(conn: &Connection) -> AppResult<usize> {
+    let n = conn.execute(
+        "UPDATE sync_queue SET status = ?1, attempts = 0 WHERE status = ?2",
+        rusqlite::params![status::PENDING, status::FAILED],
+    )?;
+    Ok(n)
+}
+
 /// Counts by status, used for a sync-status readout in the UI
 /// (pending backlog size, and whether anything needs manual attention).
 pub fn counts(conn: &Connection) -> AppResult<QueueCounts> {
@@ -179,7 +211,7 @@ mod tests {
     fn enqueue_then_read_pending() {
         let conn = db();
         let payload = serde_json::json!({"id": 1, "full_name": "Alex"});
-        enqueue(&conn, "waiters", 1, Operation::Insert, Some(&payload)).unwrap();
+        enqueue(&conn, "waiters", "w1", Operation::Insert, Some(&payload)).unwrap();
 
         let entries = pending(&conn, 10).unwrap();
         assert_eq!(entries.len(), 1);
@@ -191,7 +223,7 @@ mod tests {
     #[test]
     fn mark_synced_removes_entry_from_pending() {
         let conn = db();
-        enqueue(&conn, "waiters", 1, Operation::Insert, None).unwrap();
+        enqueue(&conn, "waiters", "w1", Operation::Insert, None).unwrap();
         let id = pending(&conn, 10).unwrap()[0].id;
 
         mark_synced(&conn, id).unwrap();
@@ -203,7 +235,7 @@ mod tests {
     #[test]
     fn mark_failed_retries_until_max_attempts_then_parks() {
         let conn = db();
-        enqueue(&conn, "waiters", 1, Operation::Update, None).unwrap();
+        enqueue(&conn, "waiters", "w1", Operation::Update, None).unwrap();
         let id = pending(&conn, 10).unwrap()[0].id;
 
         for _ in 0..MAX_ATTEMPTS - 1 {
@@ -220,9 +252,47 @@ mod tests {
     #[test]
     fn delete_entries_carry_no_payload() {
         let conn = db();
-        enqueue(&conn, "items", 7, Operation::Delete, None).unwrap();
+        enqueue(&conn, "items", "i7", Operation::Delete, None).unwrap();
         let entry = &pending(&conn, 10).unwrap()[0];
         assert_eq!(entry.operation, Operation::Delete);
         assert!(entry.payload.is_none());
+    }
+
+    #[test]
+    fn record_id_round_trips_a_uuid_and_rejects_blank() {
+        let conn = db();
+        let id = crate::ids::new_id();
+        enqueue(&conn, "sales", &id, Operation::Insert, None).unwrap();
+        assert_eq!(pending(&conn, 10).unwrap()[0].record_id, id);
+        assert!(enqueue(&conn, "sales", "", Operation::Insert, None).is_err());
+    }
+
+    #[test]
+    fn unknown_operation_text_is_an_error_not_a_panic() {
+        assert_eq!(Operation::from_str("insert").unwrap(), Operation::Insert);
+        assert_eq!(Operation::from_str("update").unwrap(), Operation::Update);
+        assert_eq!(Operation::from_str("delete").unwrap(), Operation::Delete);
+        for bad in ["", "upsert", "INSERT", "bogus"] {
+            match Operation::from_str(bad) {
+                Err(AppError::Internal(msg)) => assert!(msg.contains("unknown value"), "{msg}"),
+                other => panic!("expected an error for {bad:?}, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_bad_stored_operation_fails_the_read_with_an_error() {
+        // The real table's CHECK refuses a bad value, so use a plain copy.
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE sync_queue (id INTEGER PRIMARY KEY, table_name TEXT, record_id TEXT, operation TEXT,
+               payload TEXT, status TEXT, attempts INTEGER, last_error TEXT, created_at TEXT, synced_at TEXT);
+             INSERT INTO sync_queue VALUES (1, 'items', 'a', 'bogus', NULL, 'pending', 0, NULL, 'now', NULL);",
+        )
+        .unwrap();
+        let result = pending(&conn, 10);
+        assert!(result.is_err(), "a damaged row must surface as an error");
+        let msg = result.unwrap_err().to_string();
+        assert!(msg.contains("unknown value"), "{msg}");
     }
 }
