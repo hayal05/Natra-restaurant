@@ -10,7 +10,7 @@ sql_enum!(UserRole {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct User {
-    pub id: i64,
+    pub id: String,
     pub username: String,
     /// Never sent to the frontend on its own — commands should strip this
     /// before returning a User over IPC (see `commands::auth`).

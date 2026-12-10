@@ -21,6 +21,26 @@ fn segments(value: &str) -> Vec<String> {
     chars.chunks(MAX_CHARS).map(|s| s.iter().collect()).collect()
 }
 
+/// Money columns of the archive/export workbooks hold major units as real
+/// numbers; the PDF shows them with at least two decimals (three when the
+/// currency has them), so 20 prints as 20.00 like the app.
+fn is_money_header(header: &str) -> bool {
+    ["Price", "Total", "Amount", "Sales", "Cost", "Profit"].iter().any(|k| header.contains(k))
+}
+
+fn money_text(value: f64) -> String {
+    let three = format!("{value:.3}");
+    if three.ends_with('0') { three[..three.len() - 1].to_string() } else { three }
+}
+
+fn cell_text(cell: &calamine::Data, header: &str) -> String {
+    match cell {
+        calamine::Data::Float(f) if is_money_header(header) => money_text(*f),
+        calamine::Data::Int(i) if is_money_header(header) => money_text(*i as f64),
+        other => other.to_string(),
+    }
+}
+
 fn pdf_error(err: impl std::fmt::Display) -> AppError {
     AppError::Internal(format!("PDF generation failed: {err}"))
 }
@@ -74,9 +94,9 @@ pub fn pdf_from_xlsx(bytes: &[u8]) -> AppResult<Vec<u8>> {
             layer.use_text(format!("Record {}", i + 1), 9.0, Mm(12.0), Mm(y), &font);
             y -= LINE_HEIGHT;
             for (index, cell) in row.iter().enumerate() {
-                let value = cell.to_string();
-                if value.is_empty() { continue; }
                 let title = headers.get(index).map(String::as_str).unwrap_or("Column");
+                let value = cell_text(cell, title);
+                if value.is_empty() { continue; }
                 for line in segments(&format!("{}: {}", title, value)) {
                     if y < 14.0 {
                         layer = new_page(&doc, "Archive");
@@ -151,6 +171,18 @@ mod tests {
         assert!(pdf.starts_with(b"%PDF-"));
         assert!(pdf.len() > 1000);
     }
+    #[test]
+    fn money_cells_print_with_fixed_decimals() {
+        assert_eq!(money_text(20.0), "20.00");
+        assert_eq!(money_text(19.99), "19.99");
+        assert_eq!(money_text(1234.5), "1234.50");
+        assert_eq!(money_text(0.125), "0.125");
+        assert!(is_money_header("Unit Price") && is_money_header("Net Sales") && is_money_header("Total"));
+        assert!(!is_money_header("Qty") && !is_money_header("Receipt"));
+        assert_eq!(cell_text(&calamine::Data::Float(5.0), "Amount"), "5.00");
+        assert_eq!(cell_text(&calamine::Data::Float(5.0), "Qty"), "5");
+    }
+
     #[test]
     fn rejects_invalid_archives() {
         assert!(pdf_from_xlsx(b"not xlsx").is_err());

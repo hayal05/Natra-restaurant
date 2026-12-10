@@ -3,7 +3,7 @@
 //!
 //! Independent of `sync` — this writes a plain .xlsx file to disk
 //! (`app_data_dir/backups/`), so recovering a restaurant's data never
-//! depends on a network connection, a Turso account, or this app even
+//! depends on a network connection, a cloud account, or this app even
 //! being reinstalled correctly. `settings.backup_enabled` gates it,
 //! same pattern as `sync_enabled`.
 
@@ -74,7 +74,9 @@ pub struct BackupStatus {
 /// the Settings page takes effect on the next tick without needing to
 /// restart the loop itself.
 pub fn start_background(app: AppHandle) {
-    tauri::async_runtime::spawn(async move {
+    crate::supervise::spawn_supervised("backup loop", move || {
+        let app = app.clone();
+        async move {
         let mut interval = tokio::time::interval(CHECK_INTERVAL);
         // First tick fires immediately; skip it so we don't force a
         // backup at every app launch — `run_now` still covers "it's
@@ -94,6 +96,7 @@ pub fn start_background(app: AppHandle) {
                 Ok(_) => {} // disabled or not due yet — nothing to log every hour
                 Err(e) => eprintln!("[backup] could not read settings: {e}"),
             }
+        }
         }
     });
 }

@@ -11,6 +11,7 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{AppError, AppResult};
+use crate::money::Minor;
 use crate::services::financial_service::{self, ProfitSummary};
 use crate::services::report_service::{self, DailyTrendEntry, MonthlyCostRevenueEntry, ProductPerformance, SalesMixEntry};
 use crate::services::waiter_service::{self, WaiterReceivable};
@@ -37,7 +38,8 @@ pub struct DashboardSummary {
     pub today: ProfitSummary,
     pub this_month: ProfitSummary,
     pub waiter_receivables: Vec<WaiterReceivable>,
-    pub total_receivable: f64,
+    /// Minor units: the exact sum of every waiter's receivable.
+    pub total_receivable: Minor,
     pub top_products_today: Vec<ProductPerformance>,
     pub sales_mix_this_month: Vec<SalesMixEntry>,
     pub revenue_profit_trend: Vec<DailyTrendEntry>,
@@ -53,7 +55,10 @@ pub fn summary(conn: &Connection) -> AppResult<DashboardSummary> {
     let today = financial_service::calculate_profit(conn, Some(&today_start), Some(&today_end))?;
     let this_month = financial_service::calculate_profit(conn, Some(&month_start), Some(&month_end))?;
     let waiter_receivables = waiter_service::list_receivables(conn)?;
-    let total_receivable = waiter_receivables.iter().map(|r| r.receivable).sum();
+    let total_receivable: Minor = waiter_receivables
+        .iter()
+        .try_fold(0, |acc: Minor, r| acc.checked_add(r.receivable))
+        .ok_or_else(|| AppError::Validation("the receivable amount is too large to calculate".into()))?;
     let mut top_products_today = report_service::product_performance(conn, Some(&today_start), Some(&today_end))?;
     top_products_today.truncate(5);
     let mut sales_mix_this_month = report_service::sales_mix(conn, Some(&month_start), Some(&month_end))?;
@@ -87,20 +92,29 @@ mod tests {
             category_id: None,
             name: "Cola".into(),
             item_type: ItemType::ReadyMade,
-            purchase_cost: Some(0.5),
-            selling_price: 2.0,
+            purchase_cost: Some(50),
+            selling_price: 200,
         }).unwrap();
         checkout(&mut conn, CheckoutRequest {
-            waiter_id: waiter.id,
+            waiter_id: waiter.id.clone(),
             user_id: None,
             payment_method: PaymentMethod::Cash,
-            lines: vec![CartLine { item_id: cola.id, quantity: 4 }],
+            lines: vec![CartLine { item_id: cola.id.clone(), quantity: 4 }],
             note: None,
         }).unwrap();
         let summary = summary(&conn).unwrap();
-        assert_eq!(summary.today.sales, 8.0);
-        assert_eq!(summary.this_month.sales, 8.0);
-        assert_eq!(summary.total_receivable, 8.0);
+        // 4 x 2.00 = 800 minor units; cost 4 x 0.50 = 200
+        assert_eq!(summary.today.sales, 800);
+        assert_eq!(summary.today.ready_made_costs, 200);
+        assert_eq!(summary.today.profit, 600);
+        assert_eq!(summary.this_month.sales, 800);
+        assert_eq!(summary.total_receivable, 800);
+        assert_eq!(summary.waiter_receivables[0].receivable, 800);
+        assert_eq!(summary.top_products_today[0].total_sales, 800);
+        assert!((summary.sales_mix_this_month[0].percentage_of_sales - 100.0).abs() < 1e-9);
+        assert_eq!(summary.revenue_profit_trend.len(), TREND_DAYS as usize);
+        assert_eq!(summary.revenue_profit_trend.last().unwrap().revenue, 800);
+        assert_eq!(summary.cost_revenue_by_month.last().unwrap().cost, 200);
         assert_eq!(summary.waiter_receivables.len(), 1);
         assert_eq!(summary.top_products_today.len(), 1);
         assert_eq!(summary.sales_mix_this_month.len(), 1);

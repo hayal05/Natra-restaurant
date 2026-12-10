@@ -113,7 +113,7 @@ pub fn export_range(db: &Db, directory: &Path, from: &str, through: &str) -> App
 fn earliest_day(db: &Db, yesterday: NaiveDate) -> AppResult<NaiveDate> {
     let conn = db.lock();
     let first: Option<String> = conn.query_row(
-        "SELECT MIN(created_at) FROM sales", [], |r| r.get(0))?;
+        "SELECT MIN(created_at) FROM sales WHERE deleted_at IS NULL", [], |r| r.get(0))?;
     let Some(utc) = first else { return Ok(yesterday); };
     let naive = chrono::NaiveDateTime::parse_from_str(&utc, "%Y-%m-%d %H:%M:%S")
         .map_err(|e| AppError::Internal(format!("invalid source timestamp: {e}")))?;
@@ -145,7 +145,9 @@ fn catch_up(db: &Db, dir: &Path, today: NaiveDate, max_batches: usize) -> AppRes
 }
 
 pub fn start_daily(app: AppHandle) {
-    tauri::async_runtime::spawn(async move {
+    crate::supervise::spawn_supervised("archive loop", move || {
+        let app = app.clone();
+        async move {
         loop {
             let eat = FixedOffset::east_opt(10800).unwrap();
             let today = Utc::now().with_timezone(&eat).date_naive();
@@ -156,6 +158,7 @@ pub fn start_daily(app: AppHandle) {
                 }
             }
             tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+        }
         }
     });
 }
@@ -301,7 +304,7 @@ mod tests {
         {
             let conn = db.lock();
             conn.execute("INSERT INTO waiters (full_name) VALUES ('Abebe Kebede')", []).unwrap();
-            conn.execute("INSERT INTO sales (waiter_id, created_at) VALUES (1, '2026-10-16 10:00:00')", []).unwrap();
+            conn.execute("INSERT INTO sales (waiter_id, created_at) VALUES ((SELECT id FROM waiters), '2026-10-16 10:00:00')", []).unwrap();
         }
         let dir = test_dir();
         let today = NaiveDate::from_ymd_opt(2026, 10, 20).unwrap();
@@ -315,7 +318,7 @@ mod tests {
         {
             let conn = db.lock();
             conn.execute("INSERT INTO waiters (full_name) VALUES ('Abebe Kebede')", []).unwrap();
-            conn.execute("INSERT INTO sales (waiter_id, created_at) VALUES (1, '2026-10-16 10:00:00')", []).unwrap();
+            conn.execute("INSERT INTO sales (waiter_id, created_at) VALUES ((SELECT id FROM waiters), '2026-10-16 10:00:00')", []).unwrap();
         }
         let dir = test_dir();
         let today = NaiveDate::from_ymd_opt(2026, 10, 20).unwrap();
