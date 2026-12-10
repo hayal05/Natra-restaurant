@@ -336,8 +336,8 @@ mod tests {
         assert_eq!(result.items.len(), 2);
 
         // Waiter receivable should reflect the new unsettled sale.
-        // waiter_service still returns f64 until its own money task; the value is in minor units
-        assert_eq!(waiter_service::get_receivable(&conn, &waiter.id).unwrap(), 2200.0);
+        // receivable is in minor units
+        assert_eq!(waiter_service::get_receivable(&conn, &waiter.id).unwrap(), 2200);
     }
 
     #[test]
@@ -406,12 +406,12 @@ mod tests {
             lines: vec![CartLine { item_id: cola.id.clone(), quantity: 4 }],
             note: None,
         }).unwrap();
-        assert_eq!(waiter_service::get_receivable(&conn, &waiter.id).unwrap(), 800.0);
+        assert_eq!(waiter_service::get_receivable(&conn, &waiter.id).unwrap(), 800);
 
         let reversed = reverse_sale(&conn, &result.sale.id).unwrap();
         assert!(reversed.is_reversed);
         assert!(reversed.reversed_at.is_some());
-        assert_eq!(waiter_service::get_receivable(&conn, &waiter.id).unwrap(), 0.0);
+        assert_eq!(waiter_service::get_receivable(&conn, &waiter.id).unwrap(), 0);
     }
 
     #[test]

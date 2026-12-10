@@ -372,7 +372,7 @@ mod tests {
         assert!(matches!(set_item_active(&conn, "missing", true), Err(AppError::NotFound(_))));
         conn.execute("UPDATE items SET deleted_at = datetime('now') WHERE id = ?1", [&it.id]).unwrap();
         assert!(matches!(set_item_active(&conn, &it.id, true), Err(AppError::NotFound(_))));
-        assert!(matches!(update_item_pricing(&conn, &it.id, 3.0, Some(1.0)), Err(AppError::NotFound(_))));
+        assert!(matches!(update_item_pricing(&conn, &it.id, 300, Some(100)), Err(AppError::NotFound(_))));
     }
 
     #[test]
