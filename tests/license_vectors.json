@@ -1,0 +1,25 @@
+{
+  "note": "TEST KEY ONLY. Never use this key for a real license.",
+  "public_keys": {
+    "test-1": "jR8LHwZSnP_JDXh40Xz2kplw9QahNWkn8a_QKPMu3jA"
+  },
+  "machine": "7K2M-9QXD-4TPA-H3WZ",
+  "now": "2026-12-09T09:00:00Z",
+  "vectors": [
+    {
+      "name": "valid",
+      "key": "eyJ2IjoxLCJraWQiOiJ0ZXN0LTEiLCJpZCI6IjAxOTJmM2E0LTdiMWMtN2QyZS05YTNiLTVjNmQ3ZThmOWEwYiIsIm1hY2hpbmUiOiI3SzJNLTlRWEQtNFRQQS1IM1daIiwiY3VzdG9tZXIiOiJOYXRyYSBHcmlsbCIsImlzc3VlZCI6IjIwMjYtMTItMDFUMDg6MzA6MDBaIiwiZXhwaXJlcyI6IjIwMjctMTItMDFUMjM6NTk6NTlaIn0.7lrHYOo9g1VDlkC46YoAYwbadq3VO_3hPUNh0qUrtGb6jDYRAq7lUsFozurr_lpl5tn6SrAKVQPq0NcufM_ODw",
+      "expect": "valid"
+    },
+    {
+      "name": "tampered",
+      "key": "eyJ2IjoxLCJraWQiOiJ0ZXN0LTEiLCJpZCI6IjAxOTJmM2E0LTdiMWMtN2QyZS05YTNiLTVjNmQ3ZThmOWEwYiIsIm1hY2hpbmUiOiI3SzJNLTlRWEQtNFRQQS1IM1daIiwiY3VzdG9tZXIiOiJOYXRyYSBHcmlsbCIsImlzc3VlZCI6IjIwMjYtMTItMDFUMDg6MzA6MDBaIiwiZXhwaXJlcyI6IjIwOTktMTItMzFUMjM6NTk6NTlaIn0.7lrHYOo9g1VDlkC46YoAYwbadq3VO_3hPUNh0qUrtGb6jDYRAq7lUsFozurr_lpl5tn6SrAKVQPq0NcufM_ODw",
+      "expect": "bad_signature"
+    },
+    {
+      "name": "expired",
+      "key": "eyJ2IjoxLCJraWQiOiJ0ZXN0LTEiLCJpZCI6IjAxOTJmM2E0LTdiMWMtN2QyZS05YTNiLTVjNmQ3ZThmOWEwYyIsIm1hY2hpbmUiOiI3SzJNLTlRWEQtNFRQQS1IM1daIiwiY3VzdG9tZXIiOiJOYXRyYSBHcmlsbCIsImlzc3VlZCI6IjIwMjUtMTEtMDFUMDg6MzA6MDBaIiwiZXhwaXJlcyI6IjIwMjYtMTEtMDFUMjM6NTk6NTlaIn0.E_ZCoDrRAtjWkvsaZ9KxLVqr6pT9G1_EAYsg0da8ESpHTCYGPRcf2G4IAiDWiYGoRvUavKSPdJKdpyr9AEfXBA",
+      "expect": "expired"
+    }
+  ]
+}
