@@ -1,9 +1,7 @@
 //! The public keys this app trusts (P4-05): a compile-time `kid -> 32-byte Ed25519 public key` table
 //! (docs/LICENSE_FORMAT.md, sections 2 and 6). Public keys only; the private key never enters the repo.
 //!
-//! `TRUSTED_KEYS` is EMPTY on purpose until the owner creates the production keypair (task W-20) and sends
-//! the public key (W-22, `kid` `k1`): paste it here as 32 bytes, then a release can activate real keys.
-//! Until then no real key verifies. In `cargo test` builds (and only there) the throwaway key `test-1` of
+//! `TRUSTED_KEYS` holds the production public key `k1` (32 bytes, public half only). In `cargo test` builds (and only there) the throwaway key `test-1` of
 //! `tests/license_vectors.json` is trusted too, so the shared vectors can be checked; a normal build has no
 //! test key at all (a test below guards that).
 
@@ -17,7 +15,15 @@ pub type PublicKey = [u8; 32];
 /// Production keys, e.g. `("k1", [0x12, 0x34, ... 32 bytes ...])`. Each `kid` follows the `a-z 0-9 - _`
 /// rule (1 to 32 characters) and appears once. A rotation adds a new entry in a release and drops the old
 /// one in a later release (spec section 6).
-pub const TRUSTED_KEYS: &[(&str, PublicKey)] = &[];
+pub const TRUSTED_KEYS: &[(&str, PublicKey)] = &[
+    (
+        "k1",
+        [
+            0xe7, 0x05, 0xeb, 0x8e, 0x63, 0x56, 0x54, 0xf1, 0xff, 0x5d, 0x8b, 0x4d, 0x0a, 0x25, 0xf5, 0xf8,
+            0xd3, 0x9d, 0x3d, 0x8e, 0xc5, 0xaf, 0x56, 0x47, 0x71, 0xf8, 0x3a, 0x36, 0xe5, 0x86, 0x82, 0xaa,
+        ],
+    ),
+];
 
 fn lookup(table: &[(&str, PublicKey)], kid: &str) -> Option<PublicKey> {
     table.iter().find(|(k, _)| *k == kid).map(|(_, key)| *key)
