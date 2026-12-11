@@ -89,7 +89,10 @@
 .pos-daily-history .table-wrap { max-height:26rem; overflow:auto; }
 .pos-daily-history .data-table { min-width:0; width:100%; table-layout:fixed; }
 
-.screen-centered { min-height:100dvh; width:100%; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#edf3f9 0%,#f8fafc 55%,#e6eef6 100%); padding:1.5rem; }
+.screen-centered { min-height:100dvh; width:100%; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#edf3f9 0%,#f8fafc 55%,#e6eef6 100%); padding:1.5rem; height:100dvh; overflow-y:auto; }
+/* margin:auto centres the card but, unlike align-items:center, never clips its top when the window is too short: it scrolls instead. */
+.screen-centered > * { margin:auto; }
+#public-outlet:has(> .activation-card) { max-width:60rem !important; }
 
 .app-loading-screen { min-height:100dvh; width:100%; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 50% 30%,#0f2c50 0%,#0b1f3a 55%,#081733 100%); padding:1.5rem; }
 .app-loading-content { display:flex; flex-direction:column; align-items:center; gap:.9rem; animation:app-loading-fade-in .5s ease-out; }
