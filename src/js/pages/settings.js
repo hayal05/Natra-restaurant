@@ -28,7 +28,8 @@ export async function render(container) {
         <p class="page-subtitle">General preferences and optional cloud sync.</p>
       </div>
     </div>
-    <div class="card" style="max-width: 32rem;">
+    <div class="settings-grid">
+    <div class="card">
       <div class="card-header"><span class="card-title">General</span></div>
       <form id="general-form" novalidate>
         <div class="field">
@@ -53,7 +54,7 @@ export async function render(container) {
         </div>
       </form>
     </div>
-    <div class="card" style="max-width: 32rem;">
+    <div class="card">
       <div class="card-header"><span class="card-title">Change password</span></div>
       <form id="password-form" novalidate>
         <div class="field">
@@ -77,7 +78,7 @@ export async function render(container) {
         </div>
       </form>
     </div>
-    <div class="card" style="max-width: 32rem;">
+    <div class="card">
       <div class="card-header">
         <span class="card-title">License</span>
         <span class="badge badge-neutral" id="license-badge"></span>
@@ -85,18 +86,7 @@ export async function render(container) {
       <dl id="license-rows" style="margin: 0 0 var(--space-3) 0;"></dl>
       <p id="license-note" style="font-size: var(--text-sm); color: var(--color-ink-soft); margin: 0;"></p>
     </div>
-    <div class="card" style="max-width: 32rem;">
-      <div class="card-header">
-        <span class="card-title">Sync</span>
-        <span class="badge" id="sync-badge"></span>
-      </div>
-      <p style="font-size: var(--text-sm); color: var(--color-ink-soft); margin-bottom: var(--space-4);">
-        The app works fully offline on its local database. Turning on sync shares
-        changes with your restaurant's cloud database so other computers can use the same data.
-      </p>
-      <div id="sync-section"></div>
-    </div>
-    <div class="card" style="max-width: 32rem;">
+    <div class="card">
       <div class="card-header">
         <span class="card-title">Backups</span>
         <span class="badge" id="backup-badge"></span>
@@ -107,6 +97,18 @@ export async function render(container) {
         30 days are kept.
       </p>
       <div id="backup-section"></div>
+    </div>
+    <div class="card settings-wide">
+      <div class="card-header">
+        <span class="card-title">Sync</span>
+        <span class="badge" id="sync-badge"></span>
+      </div>
+      <p style="font-size: var(--text-sm); color: var(--color-ink-soft); margin-bottom: var(--space-4);">
+        The app works fully offline on its local database. Turning on sync shares
+        changes with your restaurant's cloud database so other computers can use the same data.
+      </p>
+      <div id="sync-section"></div>
+    </div>
     </div>
   `;
 
