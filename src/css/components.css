@@ -99,7 +99,7 @@
 .activation-header::after { content:""; position:absolute; top:0; bottom:0; right:-4%; width:26%; background:linear-gradient(110deg,transparent 0%,rgba(255,255,255,.12) 100%); transform:skewX(-28deg); pointer-events:none; }
 .activation-header > .activation-icon { width:2.6rem; height:2.6rem; stroke-width:1.6; }
 .activation-header-sep { width:1px; align-self:stretch; margin:.2rem .2rem; background:rgba(255,255,255,.3); }
-.activation-header-name { font-size:1.4rem; font-weight:800; letter-spacing:-.01em; line-height:1.1; }
+.activation-header-name { font-size:1.25rem; font-weight:400; letter-spacing:.04em; line-height:1.1; }
 .activation-header-tag { font-size:.82rem; font-style:italic; opacity:.9; margin-top:.15rem; }
 .activation-grid { display:grid; grid-template-columns:1fr 1fr; gap:.9rem; align-items:stretch; padding:.9rem; }
 .activation-panel { min-width:0; padding:.9rem 1.1rem; background:#fff; border:1px solid #e1e8f3; border-radius:12px; display:flex; flex-direction:column; }

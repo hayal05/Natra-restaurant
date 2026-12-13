@@ -1,3 +1,13 @@
+/* NATRA brand font. A wordmark-only subset: it contains just the capitals N, A, T, R,
+   so it must only be applied to the word "NATRA" (never to body text). Bundled for offline use. */
+@font-face {
+  font-family: "NatraBrand";
+  src: url("../assets/fonts/natra-astra-verified.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
 :root {
   /* NATRA — clean enterprise / AI-era design tokens */
   --color-paper: #eef3f8;
@@ -35,6 +45,7 @@
 
   --font-display: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-body: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-brand: NatraBrand, Inter, ui-sans-serif, system-ui, sans-serif;
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
   --text-xs: 0.72rem;
@@ -82,11 +93,23 @@
   --z-toast: 50;
 }
 
-/* NATRA wordmark uses the requested Anta display face when available. */
+/* NATRA wordmark uses the custom NatraBrand face. */
 #header-title.header-natra-title {
-  font-family: Anta, "Arial Narrow", Inter, ui-sans-serif, sans-serif;
-  font-size: 1.18rem;
-  font-weight: 700;
-  letter-spacing: .02em;
+  font-family: var(--font-brand);
+  font-size: 1.05rem;
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: .04em;
   color: var(--color-navy-dark);
+}
+
+/* Every NATRA wordmark. The font has a single weight, so keep synthetic bold off. */
+.brand-natra,
+.sidebar-brand-natra,
+.activation-header-name,
+.app-loading-wordmark {
+  font-family: var(--font-brand);
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: .04em;
 }
