@@ -25,9 +25,9 @@ function el(tag, className, text) {
 function brand() {
   const row = el("div", "auth-card-brand");
   row.append(el("span", "logo-placeholder", "logo should be here"));
-  const name = el("span", "sidebar-brand-name", "NATRA");
+  const name = el("span", "brand-natra", "NATRA");
   name.style.color = "var(--color-ink)";
-  name.style.fontSize = "1.15rem";
+  name.style.fontSize = "1.05rem";
   row.append(name);
   return row;
 }
@@ -59,7 +59,7 @@ function showChooser(container) {
   container.replaceChildren();
   const card = el("div", "auth-card");
   card.append(brand());
-  card.append(el("h1", "auth-card-heading", "Welcome to NATRA"));
+  { const h = el("h1", "auth-card-heading", "Welcome to "); h.append(el("span", "brand-natra", "NATRA")); card.append(h); }
   card.append(el("p", "auth-card-subheading", "What is this computer for?"));
   card.append(
     choiceButton("New restaurant", "Create the administrator account on this computer.", "btn-primary", () =>
@@ -231,7 +231,7 @@ async function showCreateForm(container) {
   card.innerHTML = `
     <div class="auth-card-brand">
       <span class="logo-placeholder">logo should be here</span>
-      <span class="sidebar-brand-name" style="color:var(--color-ink);font-size:1.15rem;">NATRA</span>
+      <span class="brand-natra" style="color:var(--color-ink);font-size:1.1rem;">NATRA</span>
     </div>
     <h1 class="auth-card-heading">Create your admin account</h1>
     <p class="auth-card-subheading">Set up the primary account for your restaurant management workspace.</p>

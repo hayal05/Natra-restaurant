@@ -11,7 +11,7 @@ export async function render(container) {
   card.innerHTML = `
     <div class="auth-card-brand">
       <span class="logo-placeholder">logo should be here</span>
-      <span class="sidebar-brand-name" style="color:var(--color-ink);font-size:1.15rem;">NATRA</span>
+      <span class="brand-natra" style="color:var(--color-ink);font-size:1.1rem;">NATRA</span>
     </div>
     <h1 class="auth-card-heading">Welcome back</h1>
     <p class="auth-card-subheading">Sign in to manage your restaurant operations.</p>
