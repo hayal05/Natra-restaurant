@@ -90,6 +90,8 @@
 .auth-card { width:100%; max-width:25rem; background:#fff; border:1px solid #d7e1eb; border-radius:10px; padding:1.75rem; box-shadow:0 18px 50px rgba(15,35,58,.12); }
 .auth-card-brand { display:flex; align-items:center; gap:.65rem; margin-bottom:1.5rem; }
 .auth-card-brand img { width:2.25rem; height:2.25rem; }
+.auth-card-brand-center { justify-content:center; }
+.auth-card-wordmark { color:var(--color-navy); font-size:1.9rem; line-height:1; }
 .auth-card-heading { font-size:1.55rem; font-weight:800; letter-spacing:-.035em; color:#17304d; }
 .auth-card-subheading { margin:.4rem 0 1.35rem; color:#66758a; font-size:.8rem; line-height:1.5; }
 /* Activation screen: header band + two panels, sized to fit the window without scrolling. */
@@ -145,3 +147,63 @@
 .auth-card.activation-card .activation-recheck { border:0; background:transparent; height:auto; padding:.2rem 0; font-size:.9rem; }
 @media (max-width:860px) { .activation-grid { grid-template-columns:1fr; } .activation-header { padding-inline:1.25rem; } }
 @media (max-width:720px) { .card,.ticket-card { padding:.85rem; } .auth-card { padding:1.35rem; } .data-table { min-width:40rem; } }
+
+/* Frosted-glass screens: setup and activation. Everything is scoped to .glass / .glass-card, so the login card is untouched. */
+.glass { background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.22); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#fff; box-shadow:0 24px 60px rgba(0,0,0,.28); }
+.auth-card.glass-card { max-width:26rem; padding:2rem; border-radius:16px; }
+.auth-card.glass-card .auth-card-wordmark { color:#fff; }
+.auth-card.glass-card .auth-card-heading { color:#fff; }
+.auth-card.glass-card .auth-card-subheading { color:#c9dbef; }
+.auth-card.glass-card .field-label { color:#fff; }
+.auth-card.glass-card .field-error { color:#ffb4b4; }
+.auth-card.glass-card .input, .auth-card.glass-card .textarea, .auth-card.glass-card .select { background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.3); color:#fff; }
+.auth-card.glass-card .input:hover, .auth-card.glass-card .textarea:hover { border-color:rgba(255,255,255,.5); }
+.auth-card.glass-card .input:focus, .auth-card.glass-card .textarea:focus { border-color:#7fc0ff; box-shadow:0 0 0 4px rgba(127,192,255,.2); }
+.auth-card.glass-card .input.has-error { border-color:#ff8f8f; }
+.auth-card.glass-card .input::placeholder, .auth-card.glass-card .textarea::placeholder { color:#a9c0da; }
+.auth-card.glass-card .btn-primary { background:#fff; color:#123f73; border:1.5px solid #fff; }
+.auth-card.glass-card .btn-primary:hover:not(:disabled) { background:#e8f1fb; }
+.auth-card.glass-card .btn-secondary, .auth-card.glass-card .btn-ghost { background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.55); }
+.auth-card.glass-card .btn-secondary:hover:not(:disabled), .auth-card.glass-card .btn-ghost:hover:not(:disabled) { background:rgba(255,255,255,.14); }
+.auth-card.glass-card input[type="file"] { color:#c9dbef; }
+
+/* Setup: choose how to start (two tiles). */
+.setup-chooser { text-align:center; color:#fff; }
+.setup-chooser .auth-card-brand { margin-bottom:1.25rem; }
+.setup-chooser .auth-card-wordmark { font-size:2.6rem; color:#fff; }
+.setup-chooser-heading { margin:0; color:#fff; font-size:1.75rem; font-weight:800; letter-spacing:-.03em; }
+.setup-chooser-sub { margin:.5rem 0 0; color:#c9dbef; font-size:.9rem; }
+.setup-tiles { display:flex; flex-wrap:wrap; justify-content:center; gap:1.4rem; margin-top:2rem; }
+.setup-tile { width:19rem; max-width:100%; padding:1.8rem; border-radius:16px; text-align:left; font:inherit; cursor:pointer; transition:background .15s, border-color .15s, transform .15s; }
+.setup-tile:hover, .setup-tile:focus-visible { background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.45); transform:translateY(-2px); outline:none; }
+.setup-tile-icon { display:grid; place-items:center; width:2.75rem; height:2.75rem; border-radius:12px; background:#fff; color:#123f73; }
+.setup-tile:nth-child(2) .setup-tile-icon { background:rgba(255,255,255,.18); color:#fff; }
+.setup-tile-title { margin:1.1rem 0 .35rem; color:#fff; font-size:1.1rem; font-weight:800; }
+.setup-tile-hint { margin:0; color:#c9dbef; font-size:.82rem; line-height:1.5; }
+.setup-tile-cta { display:block; margin-top:1.2rem; font-size:.82rem; font-weight:700; }
+
+/* Activation: one glass card with two views (enter a key / request a key). */
+.auth-card.activation-card.glass-card { max-width:37.5rem; padding:2.1rem; overflow:visible; }
+.activation-card .activation-header { padding:0; margin-bottom:1.5rem; justify-content:space-between; background:none; }
+.activation-card .activation-header::after { display:none; }
+.activation-card .activation-header-name { font-size:1.7rem; }
+.activation-chip { font-size:.74rem; font-weight:700; color:#ffd666; background:rgba(255,193,7,.18); padding:.35rem .8rem; border-radius:99px; }
+.activation-chip::before { content:"\25CF  "; font-size:.6rem; vertical-align:middle; }
+.activation-card .activation-grid { display:block; padding:0; }
+.activation-card .activation-panel { padding:0; background:transparent; border:0; border-radius:0; }
+.activation-card:not(.is-requesting) .activation-panel[data-view="request"], .activation-card.is-requesting .activation-panel[data-view="key"] { display:none; }
+.activation-card .activation-panel-head { border:0; padding:0; margin-bottom:1.1rem; }
+.activation-card .activation-panel-head .auth-card-heading { font-size:1.45rem; }
+.auth-card.glass-card .activation-panel-head .auth-card-subheading { color:#c9dbef; }
+.auth-card.glass-card .activation-code-row .input { background:rgba(255,255,255,.14); font-size:.95rem; }
+.auth-card.glass-card .activation-info { background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.2); }
+.auth-card.glass-card .activation-info-title, .auth-card.glass-card .activation-more summary { color:#fff; }
+.auth-card.glass-card .activation-info-text { color:#dbe7f5; }
+.auth-card.glass-card .activation-badge { background:rgba(255,255,255,.18); color:#fff; }
+.activation-backrow { margin-bottom:1rem; }
+.activation-link { display:inline-flex; align-items:center; gap:.4rem; border:0; background:none; padding:0; color:#fff; font:inherit; font-size:.85rem; font-weight:700; cursor:pointer; }
+.activation-link:hover { text-decoration:underline; }
+.activation-card .activation-footer { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-top:1.3rem; padding-top:1rem; border-top:1px solid rgba(255,255,255,.2); }
+.activation-ask { display:flex; align-items:center; gap:.5rem; color:#c9dbef; font-size:.85rem; }
+.auth-card.activation-card.glass-card .activation-recheck { border:0; background:transparent; color:#fff; width:auto; margin:0; }
+.auth-card.glass-card .field-error[style*="ink-soft"] { color:#b5c9e0 !important; }

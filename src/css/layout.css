@@ -11,9 +11,13 @@
 .sidebar-footer { padding:.75rem .65rem; border-top:1px solid rgba(255,255,255,.08); flex-shrink:0; }
 .main { grid-row:1/-1; grid-column:2; display:flex; flex-direction:column; height:100%; min-width:0; min-height:0; background:var(--color-paper); }
 .header { display:flex; align-items:center; justify-content:space-between; gap:1rem; height:var(--header-height); min-height:var(--header-height); padding:0 1.35rem; background:#fff; border-bottom:1px solid var(--color-border); flex-shrink:0; z-index:var(--z-header); position:relative; }
+/* Title bar: a navy line along its top edge and a soft shadow underneath so it stands out from the page. */
+.header { border-top:5px solid var(--color-navy); border-bottom:1px solid #b9c9db; box-shadow:0 6px 16px rgba(15,35,58,.28); }
 .header-title { font-size:.88rem; font-weight:700; color:var(--color-ink); letter-spacing:-.01em; }
 .header-company { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-size:1.08rem; font-weight:800; letter-spacing:-.01em; color:var(--color-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:min(60%,26rem); pointer-events:none; }
 .header-actions { display:flex; align-items:center; gap:.55rem; flex-wrap:wrap; justify-content:flex-end; }
+/* Ethiopian calendar date: a reminder for the cashier, far right of the top bar. */
+.header-date { flex-shrink:0; padding:.32rem .8rem; border-radius:999px; background:#eef3f9; border:1px solid #d9e4f0; color:#123f73; font-family:Inter,"Noto Sans Ethiopic",Ebrima,Nyala,"Abyssinica SIL",ui-sans-serif,system-ui,sans-serif; font-size:.82rem; font-weight:700; letter-spacing:0; white-space:nowrap; cursor:default; user-select:none; }
 .content { flex:1 1 auto; min-height:0; min-width:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-gutter:stable; -webkit-overflow-scrolling:touch; padding:1.25rem 1.35rem 1.75rem; }
 .content-inner { width:100%; max-width:96rem; min-height:100%; margin:0 auto; display:flex; flex-direction:column; gap:1.1rem; }
 .content-inner > .page-heading { display:none !important; }
@@ -92,7 +96,11 @@
 .screen-centered { min-height:100dvh; width:100%; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#edf3f9 0%,#f8fafc 55%,#e6eef6 100%); padding:1.5rem; height:100dvh; overflow-y:auto; }
 /* margin:auto centres the card but, unlike align-items:center, never clips its top when the window is too short: it scrolls instead. */
 .screen-centered > * { margin:auto; }
-#public-outlet:has(> .activation-card) { max-width:60rem !important; }
+/* Login screen: light navy background with a fine grain. Setup and activation (frosted glass screens) use the deeper navy below. */
+.screen-centered:has(.auth-card-login) { background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .12 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),radial-gradient(circle at 50% 25%,#5b94d0 0%,#2f6199 50%,#1f4d80 100%); }
+.screen-centered:has(.glass) { background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .12 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),radial-gradient(circle at 50% 20%,#245a9a 0%,#0e2f57 55%,#081c36 100%); }
+#public-outlet:has(> .activation-card) { max-width:37.5rem !important; }
+#public-outlet:has(> .setup-chooser) { max-width:44rem !important; }
 
 .app-loading-screen { min-height:100dvh; width:100%; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 50% 30%,#0f2c50 0%,#0b1f3a 55%,#081733 100%); padding:1.5rem; }
 .app-loading-content { display:flex; flex-direction:column; align-items:center; gap:.9rem; animation:app-loading-fade-in .5s ease-out; }
@@ -108,10 +116,7 @@
 @media (max-width:820px) { .pos-layout { grid-template-columns:1fr; height:auto; max-height:none; min-height:0; align-items:start; } .pos-items-card { min-height:32rem; height:32rem; } .pos-sale-panel { position:static; overflow:visible; } .items-workspace { grid-template-columns:1fr; height:auto; min-height:0; } .items-pane { min-height:26rem; height:32rem; } }
 @media (max-width:720px) { .grid-cols-3,.grid-cols-4 { grid-template-columns:repeat(2,minmax(0,1fr)); } .content { padding:.9rem; } .header { padding:0 .9rem; } .header-company { display:none; } .items-toolbar { align-items:flex-start; flex-direction:column; } .items-filter-group { width:100%; } .items-filter-group .select { flex:1; min-width:8rem; } }
 @media (max-width:480px) { .grid-cols-2,.grid-cols-3,.grid-cols-4 { grid-template-columns:1fr; } .items-pane { height:29rem; } .pos-daily-history .data-table { min-width:38rem; } }
-.logo-placeholder { font-size:.7rem; font-style:italic; color:#9fb3cc; white-space:nowrap; flex-shrink:0; }
-.auth-card-brand .logo-placeholder { color:var(--color-ink); font-size:.85rem; }
 .app-loading-logo-text { color:#9fb3cc; font-style:italic; font-size:.9rem; padding:1.5rem 1rem; border:1px dashed rgba(159,179,204,.5); border-radius:12px; }
-@media (max-width:1024px) { .sidebar-brand .logo-placeholder { display:inline; font-size:.55rem; white-space:normal; text-align:center; line-height:1.1; padding:0 .2rem; } }
 
 /* Settings page: two columns on wide screens, one column on narrow ones. The Sync card spans both columns. */
 .settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.1rem; align-items:start; width:100%; }
