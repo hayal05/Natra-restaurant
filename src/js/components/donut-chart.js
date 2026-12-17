@@ -10,6 +10,7 @@
  *   formatValue?: (value: number) => string,
  *   centerLabel?: string,
  *   centerValue?: string,
+ *   centerCurrency?: string,  // small line above the value, e.g. "ETB"
  *   emptyMessage?: string,
  * }} opts
  */
@@ -19,7 +20,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export function renderDonutChart(
   container,
-  { items, formatValue = (v) => String(v), centerLabel, centerValue, emptyMessage = "Nothing to show yet." }
+  { items, formatValue = (v) => String(v), centerLabel, centerValue, centerCurrency, emptyMessage = "Nothing to show yet." }
 ) {
   container.innerHTML = "";
 
@@ -73,9 +74,17 @@ export function renderDonutChart(
     const center = document.createElement("div");
     center.className = "donut-chart-center";
     // DOM calls: the value and label are text, never markup (P5-01).
+    if (centerCurrency) {
+      const currency = document.createElement("div");
+      currency.className = "donut-chart-center-currency";
+      currency.textContent = String(centerCurrency);
+      center.appendChild(currency);
+    }
     const value = document.createElement("div");
     value.className = "donut-chart-center-value";
     value.textContent = String(centerValue);
+    // Keep very large totals inside the ring.
+    if (String(centerValue).length > 9) value.style.fontSize = "var(--text-sm)";
     center.appendChild(value);
     if (centerLabel) {
       const label = document.createElement("div");
