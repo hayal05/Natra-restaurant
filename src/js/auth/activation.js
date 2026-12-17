@@ -531,13 +531,11 @@ export async function render(container) {
     return;
   }
 
-  const card = el("div", "auth-card activation-card");
+  const card = el("div", "auth-card activation-card glass glass-card");
 
-  // Header band: laptop icon, divider, product name and tagline.
+  // Header: the wordmark on the left, the license state on the right.
   const header = el("div", "activation-header");
-  const headerName = el("div", "");
-  headerName.append(el("div", "activation-header-name", "NATRA"), el("div", "activation-header-tag", "Secure • Manage • Access"));
-  header.append(icon("laptop"), el("span", "activation-header-sep"), headerName);
+  header.append(el("div", "activation-header-name", "NATRA"), el("span", "activation-chip", status && status.status === "locked" ? "Locked" : "Not activated"));
   card.append(header);
 
   // Two panels so the whole screen fits the window with no scrolling: "I have a key" on the left,
@@ -546,6 +544,8 @@ export async function render(container) {
   body.id = "activation-body";
   const left = el("div", "activation-col activation-panel");
   const right = el("div", "activation-col activation-panel");
+  left.dataset.view = "key";
+  right.dataset.view = "request";
   body.append(left, right);
   card.append(body);
 
@@ -555,7 +555,7 @@ export async function render(container) {
     el("h1", "auth-card-heading", "Activate NATRA"),
     el("p", "auth-card-subheading", "NATRA needs a license key for this computer before it can be used."),
   );
-  head.append(badge("key", "activation-badge-lg"), headText);
+  head.append(headText);
   left.append(head);
 
   const notice = el("p", "field-error", "");
@@ -568,8 +568,19 @@ export async function render(container) {
   await addMachineCode(left);
   const keyForm = addKeyForm(left, continueAfterLicense, notice);
   const shared = { showWaiting: () => {} };
+  // The request flow is its own view inside the same card; "Request one online" opens it, "Back" returns.
+  const backRow = el("div", "activation-backrow");
+  const backLink = iconButton("activation-link", "back", "Back to license key");
+  backLink.type = "button";
+  backLink.addEventListener("click", () => card.classList.remove("is-requesting"));
+  backRow.append(backLink);
+  right.append(backRow);
   addRequestSection(right, shared);
   await addLinkSection(right, shared, continueAfterLicense);
+  // A request already waiting for approval: open straight on it.
+  try {
+    if (await api.license.pendingRequest()) card.classList.add("is-requesting");
+  } catch (_err) { /* stay on the key view */ }
 
   const recheck = iconButton("btn btn-ghost activation-recheck", "back", "Check again");
   recheck.type = "button";
@@ -589,7 +600,12 @@ export async function render(container) {
     }
   });
   const footer = el("div", "activation-footer");
-  footer.append(recheck);
+  const ask = el("div", "activation-ask");
+  const askLink = el("button", "activation-link", "Request one online \u2192");
+  askLink.type = "button";
+  askLink.addEventListener("click", () => card.classList.add("is-requesting"));
+  ask.append(el("span", "", "Don't have a key yet?"), askLink);
+  footer.append(ask, recheck);
   left.append(footer);
 
   container.append(card);

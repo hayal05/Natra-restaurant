@@ -7,14 +7,11 @@ export const title = "Log in";
 export async function render(container) {
   const { completeLogin } = await import("../app.js");
   const card = document.createElement("div");
-  card.className = "auth-card";
+  card.className = "auth-card auth-card-login";
   card.innerHTML = `
-    <div class="auth-card-brand">
-      <span class="logo-placeholder">logo should be here</span>
-      <span class="brand-natra" style="color:var(--color-ink);font-size:1.1rem;">NATRA</span>
+    <div class="auth-card-brand auth-card-brand-center">
+      <span class="brand-natra auth-card-wordmark">NATRA</span>
     </div>
-    <h1 class="auth-card-heading">Welcome back</h1>
-    <p class="auth-card-subheading">Sign in to manage your restaurant operations.</p>
     <form novalidate>
       <div class="field">
         <label class="field-label" for="username">Username</label>

@@ -15,6 +15,13 @@ export async function render(container) {
   showChooser(container);
 }
 
+// The router renders a page into a detached staging element, then moves its nodes into the live outlet.
+// A click made later must swap the screen in the live outlet, not in that staging element (which is no longer
+// on the page), or the buttons appear to do nothing. The first render keeps using the container it is given.
+function liveOutlet(container) {
+  return container.isConnected ? container : document.getElementById("public-outlet") || container;
+}
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -23,27 +30,34 @@ function el(tag, className, text) {
 }
 
 function brand() {
-  const row = el("div", "auth-card-brand");
-  row.append(el("span", "logo-placeholder", "logo should be here"));
-  const name = el("span", "brand-natra", "NATRA");
-  name.style.color = "var(--color-ink)";
-  name.style.fontSize = "1.05rem";
-  row.append(name);
+  const row = el("div", "auth-card-brand auth-card-brand-center");
+  row.append(el("span", "brand-natra auth-card-wordmark", "NATRA"));
   return row;
 }
 
-function choiceButton(title, hint, className, onClick) {
-  const btn = el("button", `btn ${className}`);
+// Small stroke icons for the two start tiles, built with DOM calls (no HTML strings).
+const TILE_ICONS = {
+  store: ["M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9c0 2 3 2 3 0 0 2 3 2 3 0 0 2 3 2 3 0 0 2 3 2 3 0 0 2 3 2 3 0"],
+  link: ["M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1", "M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"],
+};
+function tileIcon(name) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: "22", height: "22", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
+  for (const d of TILE_ICONS[name]) {
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+function choiceTile(iconName, title, hint, cta, onClick) {
+  const btn = el("button", "setup-tile glass");
   btn.type = "button";
-  btn.append(el("strong", "", title));
-  const small = el("span", "", hint);
-  small.style.display = "block";
-  small.style.fontWeight = "400";
-  small.style.fontSize = ".72rem";
-  small.style.marginTop = ".15rem";
-  btn.append(small);
-  btn.style.height = "auto";
-  btn.style.padding = ".8rem 1rem";
+  const badge = el("span", "setup-tile-icon");
+  badge.append(tileIcon(iconName));
+  btn.append(badge, el("h2", "setup-tile-title", title), el("p", "setup-tile-hint", hint), el("span", "setup-tile-cta", cta));
   btn.addEventListener("click", onClick);
   return btn;
 }
@@ -57,21 +71,17 @@ function backButton(onClick) {
 
 function showChooser(container) {
   container.replaceChildren();
-  const card = el("div", "auth-card");
-  card.append(brand());
-  { const h = el("h1", "auth-card-heading", "Welcome to "); h.append(el("span", "brand-natra", "NATRA")); card.append(h); }
-  card.append(el("p", "auth-card-subheading", "What is this computer for?"));
-  card.append(
-    choiceButton("New restaurant", "Create the administrator account on this computer.", "btn-primary", () =>
-      showCreateForm(container)
-    )
+  const wrap = el("div", "setup-chooser");
+  wrap.append(brand());
+  wrap.append(el("h1", "setup-chooser-heading", "Welcome. What is this computer for?"));
+  wrap.append(el("p", "setup-chooser-sub", "Choose how you want to start."));
+  const tiles = el("div", "setup-tiles");
+  tiles.append(
+    choiceTile("store", "New restaurant", "Create the administrator account on this computer.", "Start \u2192", () => showCreateForm(liveOutlet(container))),
+    choiceTile("link", "Join existing restaurant", "Connect this computer to a restaurant that is already set up.", "Connect \u2192", () => showJoin(liveOutlet(container)))
   );
-  card.append(
-    choiceButton("Join existing restaurant", "Connect this computer to a restaurant that is already set up.", "btn-secondary", () =>
-      showJoin(container)
-    )
-  );
-  container.append(card);
+  wrap.append(tiles);
+  container.append(wrap);
 }
 
 function field(labelText, id, type, placeholder, hint) {
@@ -91,7 +101,7 @@ function field(labelText, id, type, placeholder, hint) {
 
 function showJoin(container) {
   container.replaceChildren();
-  const card = el("div", "auth-card");
+  const card = el("div", "auth-card glass glass-card");
   card.append(brand());
   card.append(el("h1", "auth-card-heading", "Join existing restaurant"));
   card.append(
@@ -120,9 +130,9 @@ function showJoin(container) {
   card.append(form);
   const useCode = el("button", "btn btn-secondary", "Use a setup code instead");
   useCode.type = "button";
-  useCode.addEventListener("click", () => showJoinWithCode(container));
+  useCode.addEventListener("click", () => showJoinWithCode(liveOutlet(container)));
   card.append(useCode);
-  card.append(backButton(() => showChooser(container)));
+  card.append(backButton(() => showChooser(liveOutlet(container))));
   container.append(card);
 
   form.addEventListener("submit", async (e) => {
@@ -166,7 +176,7 @@ function showJoin(container) {
 // (Settings > Sync on the first computer). Built with DOM calls only (no innerHTML).
 function showJoinWithCode(container) {
   container.replaceChildren();
-  const card = el("div", "auth-card");
+  const card = el("div", "auth-card glass glass-card");
   card.append(brand());
   card.append(el("h1", "auth-card-heading", "Join with a setup code"));
   card.append(
@@ -196,7 +206,7 @@ function showJoinWithCode(container) {
   submit.type = "submit";
   form.append(submit);
   card.append(form);
-  card.append(backButton(() => showJoin(container)));
+  card.append(backButton(() => showJoin(liveOutlet(container))));
   container.append(card);
 
   form.addEventListener("submit", async (e) => {
@@ -227,11 +237,10 @@ async function showCreateForm(container) {
   const { completeLogin } = await import("../app.js");
   container.replaceChildren();
   const card = document.createElement("div");
-  card.className = "auth-card";
+  card.className = "auth-card glass glass-card";
   card.innerHTML = `
-    <div class="auth-card-brand">
-      <span class="logo-placeholder">logo should be here</span>
-      <span class="brand-natra" style="color:var(--color-ink);font-size:1.1rem;">NATRA</span>
+    <div class="auth-card-brand auth-card-brand-center">
+      <span class="brand-natra auth-card-wordmark">NATRA</span>
     </div>
     <h1 class="auth-card-heading">Create your admin account</h1>
     <p class="auth-card-subheading">Set up the primary account for your restaurant management workspace.</p>
@@ -243,7 +252,7 @@ async function showCreateForm(container) {
       <button class="btn btn-primary" type="submit">Create account</button>
     </form>
   `;
-  card.appendChild(backButton(() => showChooser(container)));
+  card.appendChild(backButton(() => showChooser(liveOutlet(container))));
   container.appendChild(card);
   const form = card.querySelector("form");
   const submitBtn = form.querySelector("button[type=submit]");
