@@ -55,6 +55,18 @@ export function formatNumber(minor, scale = currentScale) {
 }
 
 /**
+ * Amount with thousands separators and no currency symbol, always with the currency's decimals,
+ * e.g. 14100000 -> "141,000.00". Used where the currency code is shown separately, such as the middle
+ * of the sales mix donut.
+ */
+export function formatAmountGrouped(minor, scale = currentScale) {
+  const value = minor ?? 0;
+  const d = scaleDecimals(scale);
+  if (!isMinor(value)) return formatNumber(0, scale);
+  return new Intl.NumberFormat(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }).format(value / scale);
+}
+
+/**
  * Formats minor units as currency for display, e.g. 1999 -> "$19.99".
  * The currency code comes from the settings store.
  */
